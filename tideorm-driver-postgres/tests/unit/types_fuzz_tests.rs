@@ -287,7 +287,7 @@ fn a_value_too_short_for_its_type_is_an_error() {
     use PgValueFormat::{Binary, Text};
 
     fn refused<T: for<'r> Decode<'r, Postgres>>(
-        ty: PgTypeInfo,
+        ty: &PgTypeInfo,
         bytes: &[u8],
         format: PgValueFormat,
     ) {
@@ -300,19 +300,19 @@ fn a_value_too_short_for_its_type_is_an_error() {
         assert!(T::decode(value).is_err(), "{ty} {bytes:?}");
     }
 
-    refused::<bool>(PgTypeInfo::BOOL, b"", Binary);
-    refused::<f32>(PgTypeInfo::FLOAT4, &[0; 3], Binary);
-    refused::<f64>(PgTypeInfo::FLOAT8, &[0; 4], Binary);
-    refused::<Oid>(PgTypeInfo::OID, &[0; 2], Binary);
-    refused::<PgMoney>(PgTypeInfo::MONEY, &[0; 7], Binary);
-    refused::<PgRange<i32>>(PgTypeInfo::INT4_RANGE, b"", Binary);
+    refused::<bool>(&PgTypeInfo::BOOL, b"", Binary);
+    refused::<f32>(&PgTypeInfo::FLOAT4, &[0; 3], Binary);
+    refused::<f64>(&PgTypeInfo::FLOAT8, &[0; 4], Binary);
+    refused::<Oid>(&PgTypeInfo::OID, &[0; 2], Binary);
+    refused::<PgMoney>(&PgTypeInfo::MONEY, &[0; 7], Binary);
+    refused::<PgRange<i32>>(&PgTypeInfo::INT4_RANGE, b"", Binary);
     // a range's text too short for its brackets, or with a bracket cut through a character
     for text in ["", "[", "é"] {
-        refused::<PgRange<i32>>(PgTypeInfo::INT4_RANGE, text.as_bytes(), Text);
+        refused::<PgRange<i32>>(&PgTypeInfo::INT4_RANGE, text.as_bytes(), Text);
     }
-    refused::<PgPoint>(PgTypeInfo::POINT, &[0; 15], Binary);
-    refused::<PgLine>(PgTypeInfo::LINE, &[0; 16], Binary);
-    refused::<PgLSeg>(PgTypeInfo::LSEG, &[0; 24], Binary);
-    refused::<PgBox>(PgTypeInfo::BOX, &[0; 24], Binary);
-    refused::<PgCircle>(PgTypeInfo::CIRCLE, &[0; 16], Binary);
+    refused::<PgPoint>(&PgTypeInfo::POINT, &[0; 15], Binary);
+    refused::<PgLine>(&PgTypeInfo::LINE, &[0; 16], Binary);
+    refused::<PgLSeg>(&PgTypeInfo::LSEG, &[0; 24], Binary);
+    refused::<PgBox>(&PgTypeInfo::BOX, &[0; 24], Binary);
+    refused::<PgCircle>(&PgTypeInfo::CIRCLE, &[0; 16], Binary);
 }

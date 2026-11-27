@@ -29,7 +29,7 @@ pub(crate) struct ConnectionWorker {
     /// Each command goes with its number, counted before it is sent: a send
     /// cancelled after the worker took the command still leaves `is_idle`
     /// exact, since the worker publishes the number of the last one it handled.
-    command_tx: flume::Sender<(Command, tracing::Span, usize)>,
+    command_tx: flume::Sender<(Command, Span, usize)>,
     sent_commands: usize,
     /// Mutex for locking access to the database.
     pub(crate) shared: Arc<WorkerSharedState>,
@@ -366,10 +366,10 @@ impl ConnectionWorker {
                             }
                         }
                         Command::Serialize { schema, tx } => {
-                            tx.send(serialize(&mut conn, schema)).ok();
+                            tx.send(serialize(&mut conn, schema.as_ref())).ok();
                         }
                         Command::Deserialize { schema, data, read_only, tx } => {
-                            tx.send(deserialize(&mut conn, schema, data, read_only)).ok();
+                            tx.send(deserialize(&mut conn, schema.as_ref(), data, read_only)).ok();
                         }
                         Command::ClearCache { tx } => {
                             conn.statements.clear();

@@ -8,7 +8,7 @@
 //! crate.
 #![recursion_limit = "512"]
 #![warn(future_incompatible, rust_2018_idioms)]
-#![allow(clippy::needless_doctest_main, clippy::type_complexity)]
+#![allow(clippy::type_complexity)]
 // The only unsafe code in the drivers is the SQLite backend's FFI, in its own crate.
 #![forbid(unsafe_code)]
 

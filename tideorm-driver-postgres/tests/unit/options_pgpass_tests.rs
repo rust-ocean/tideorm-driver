@@ -5,54 +5,58 @@ use std::borrow::Cow;
 fn test_find_next_field() {
     fn test_case<'a>(
         mut input: &'a str,
-        result: Result<Cow<'a, str>, PGPassLineParseError>,
+        result: &Result<Cow<'a, str>, PGPassLineParseError>,
         rest: &str,
     ) {
-        assert_eq!(find_next_field(&mut input), result);
+        assert_eq!(&find_next_field(&mut input), result);
         assert_eq!(input, rest);
     }
 
     // normal field
-    test_case("foo:bar:baz", Ok(Cow::Borrowed("foo")), "bar:baz");
+    test_case("foo:bar:baz", &Ok(Cow::Borrowed("foo")), "bar:baz");
     // \ escaped
     test_case(
         "foo\\\\:bar:baz",
-        Ok(Cow::Owned("foo\\".to_owned())),
+        &Ok(Cow::Owned("foo\\".to_owned())),
         "bar:baz",
     );
     // : escaped
     test_case(
         "foo\\::bar:baz",
-        Ok(Cow::Owned("foo:".to_owned())),
+        &Ok(Cow::Owned("foo:".to_owned())),
         "bar:baz",
     );
     // unnecessary escape
     test_case(
         "foo\\a:bar:baz",
-        Ok(Cow::Owned("fooa".to_owned())),
+        &Ok(Cow::Owned("fooa".to_owned())),
         "bar:baz",
     );
     // other text after escape
     test_case(
         "foo\\\\a:bar:baz",
-        Ok(Cow::Owned("foo\\a".to_owned())),
+        &Ok(Cow::Owned("foo\\a".to_owned())),
         "bar:baz",
     );
     // double escape
     test_case(
         "foo\\\\\\\\a:bar:baz",
-        Ok(Cow::Owned("foo\\\\a".to_owned())),
+        &Ok(Cow::Owned("foo\\\\a".to_owned())),
         "bar:baz",
     );
     // utf8 support
-    test_case("🦀:bar:baz", Ok(Cow::Borrowed("🦀")), "bar:baz");
+    test_case("🦀:bar:baz", &Ok(Cow::Borrowed("🦀")), "bar:baz");
 
     // missing delimiter (eof)
-    test_case("foo", Err(PGPassLineParseError::UnexpectedEOL), "foo");
+    test_case("foo", &Err(PGPassLineParseError::UnexpectedEOL), "foo");
     // missing delimiter after escape
-    test_case("foo\\:", Err(PGPassLineParseError::UnexpectedEOL), "foo\\:");
+    test_case(
+        "foo\\:",
+        &Err(PGPassLineParseError::UnexpectedEOL),
+        "foo\\:",
+    );
     // missing delimiter after unused trailing escape
-    test_case("foo\\", Err(PGPassLineParseError::UnexpectedEOL), "foo\\");
+    test_case("foo\\", &Err(PGPassLineParseError::UnexpectedEOL), "foo\\");
 }
 
 #[test]

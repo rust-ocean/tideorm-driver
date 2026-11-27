@@ -1,7 +1,6 @@
 //! Provides [`Encode`] for encoding values for the database.
 
 use std::borrow::Cow;
-use std::mem;
 use std::rc::Rc;
 use std::sync::Arc;
 
@@ -53,7 +52,7 @@ pub trait Encode<'q, DB: Database> {
 
     #[inline]
     fn size_hint(&self) -> usize {
-        mem::size_of_val(self)
+        size_of_val(self)
     }
 }
 

@@ -7,6 +7,39 @@ adhere to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Each crate
 (`tideorm-driver`, `tideorm-driver-core`, `-postgres`, `-mysql` and `-sqlite`) carries its own
 version, so a heading names the crates that release published.
 
+## 2026-11-26: tideorm-driver 0.2.1, core 0.2.2, postgres 0.2.2, mysql 0.2.1, sqlite 0.2.2
+
+tideorm-driver, tideorm-driver-core, tideorm-driver-postgres, tideorm-driver-mysql and
+tideorm-driver-sqlite; the MySQL and PostgreSQL drivers require the new core (`url_login`), and
+tideorm-driver requires all four, so updating it brings in their fixes.
+
+### Added
+
+- tideorm-driver-core: `connection::url_login`, the percent-decoded user name, password and
+  database of a server URL, which the MySQL and PostgreSQL drivers read through.
+
+### Fixed
+
+- tideorm-driver-postgres: a prepare dropped while it resolves types the connection has not
+  cached yet no longer leaves its named statement open on the server; the next execution closes
+  it, as it closes one dropped before the server answered its `Parse`.
+- tideorm-driver-postgres: the `citext`, `cube`, `lquery` and `ltree` arrays are declared with
+  `PgTypeInfo::array_of`, as `hstore`'s is.
+- tideorm-driver-sqlite: a cached statement SQLite re-prepares after a schema change is described
+  again whenever SQLite reports the re-prepare, so a renamed column of a `SELECT *` is read by its
+  new name; only a change in the number of columns was noticed before. A column with no declared
+  type (an expression) is described as `NULL` whenever it is described, where a description made
+  after a row was read took that row's value type.
+
+### Changed
+
+- tideorm-driver-postgres: the connection keeps no `BackendKeyData` (the key a cancel request
+  names), since the driver sends none.
+- tideorm-driver-sqlite: an executing statement checks for a re-prepare only after its first step,
+  the only one in which SQLite re-prepares it.
+- tideorm-driver-postgres: an execution takes the lock on the queue of dropped prepares only when
+  something is queued.
+
 ## [0.2.1] - 2026-11-19
 
 tideorm-driver-core, tideorm-driver-postgres and tideorm-driver-sqlite.

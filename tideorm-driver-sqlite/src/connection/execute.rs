@@ -20,6 +20,10 @@ pub struct ExecuteIter<'a> {
     highest_used: usize,
 
     goto_next: bool,
+
+    /// Whether the current statement has not stepped yet since it was bound: only that
+    /// step can re-prepare it.
+    first_step: bool,
 }
 
 pub(crate) fn iter<'a>(
@@ -41,6 +45,7 @@ pub(crate) fn iter<'a>(
         args_used: 0,
         highest_used: 0,
         goto_next: true,
+        first_step: false,
     })
 }
 
@@ -96,6 +101,7 @@ impl ExecuteIter<'_> {
             };
 
             self.goto_next = false;
+            self.first_step = true;
 
             // sanity check: ensure the VM is reset and the bindings are cleared
             if let Err(e) = statement.handle.reset() {
@@ -121,13 +127,12 @@ impl ExecuteIter<'_> {
             }
         }
         let statement = self.statement.current()?;
+        let first_step = std::mem::take(&mut self.first_step);
 
         match statement.handle.step() {
             Ok(true) => {
-                // shortcut: a re-prepare that renames a column but keeps their number
-                // keeps the old names; compare the names too if that ever matters.
-                if statement.handle.column_count() != statement.columns.len() {
-                    self.statement.describe_current_again();
+                if first_step {
+                    self.statement.describe_current_if_reprepared();
                 }
                 let statement = self.statement.current()?;
                 Some(Ok(Either::Right(SqliteRow::current(

@@ -58,7 +58,7 @@ impl Decode<'_, Postgres> for Vec<u8> {
     fn decode(value: PgValueRef<'_>) -> Result<Self, BoxDynError> {
         Ok(match value.format() {
             PgValueFormat::Binary => value.as_bytes()?.to_vec(),
-            PgValueFormat::Text => hex::decode(hex_digits(value)?)?,
+            PgValueFormat::Text => hex::decode(hex_digits(&value)?)?,
         })
     }
 }
@@ -69,7 +69,7 @@ impl<const N: usize> Decode<'_, Postgres> for [u8; N] {
             PgValueFormat::Binary => Ok(value.as_bytes()?.try_into()?),
             PgValueFormat::Text => {
                 let mut bytes = [0; N];
-                hex::decode_to_slice(hex_digits(value)?, &mut bytes)?;
+                hex::decode_to_slice(hex_digits(&value)?, &mut bytes)?;
                 Ok(bytes)
             }
         }
@@ -77,7 +77,7 @@ impl<const N: usize> Decode<'_, Postgres> for [u8; N] {
 }
 
 /// The hex digits of a `BYTEA` in text format, after its `\x` prefix.
-fn hex_digits(value: PgValueRef<'_>) -> Result<&[u8], BoxDynError> {
+fn hex_digits<'r>(value: &PgValueRef<'r>) -> Result<&'r [u8], BoxDynError> {
     value
         .as_bytes()?
         .strip_prefix(b"\\x")

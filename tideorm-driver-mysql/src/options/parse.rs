@@ -1,6 +1,6 @@
 use std::str::FromStr;
 
-use driver_core::connection::decode_url_part;
+use driver_core::connection::url_login;
 use driver_core::Url;
 
 use crate::error::Error;
@@ -19,18 +19,15 @@ impl MySqlConnectOptions {
             options = options.port(port);
         }
 
-        let username = url.username();
-        if !username.is_empty() {
-            options = options.username(&decode_url_part(username)?);
+        let [username, password, database] = url_login(url)?;
+        if let Some(username) = username {
+            options = options.username(&username);
         }
-
-        if let Some(password) = url.password() {
-            options = options.password(&decode_url_part(password)?);
+        if let Some(password) = password {
+            options = options.password(&password);
         }
-
-        let path = url.path().trim_start_matches('/');
-        if !path.is_empty() {
-            options = options.database(&decode_url_part(path)?);
+        if let Some(database) = database {
+            options = options.database(&database);
         }
 
         for (key, value) in url.query_pairs().into_iter() {

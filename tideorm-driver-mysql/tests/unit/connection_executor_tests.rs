@@ -20,7 +20,7 @@ fn connection(capacity: usize) -> (MySqlConnection, Arc<Mutex<Vec<u8>>>) {
             stream,
             transaction_depth: 0,
             cache_statement: StatementCache::new(capacity),
-            server: crate::MySqlServer::MySql,
+            server: MySqlServer::MySql,
         }),
     };
     (connection, input)

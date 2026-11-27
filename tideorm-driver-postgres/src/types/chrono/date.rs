@@ -1,5 +1,3 @@
-use std::mem;
-
 use chrono::{NaiveDate, TimeDelta};
 
 use super::{out_of_range, parse_text, postgres_epoch, representable};
@@ -35,7 +33,7 @@ impl Encode<'_, Postgres> for NaiveDate {
     }
 
     fn size_hint(&self) -> usize {
-        mem::size_of::<i32>()
+        size_of::<i32>()
     }
 }
 

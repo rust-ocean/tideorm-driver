@@ -1,17 +1,16 @@
 use std::ffi::c_void;
 use std::ffi::CStr;
 
-use crate::type_info::DataType;
-use crate::{SqliteError, SqliteTypeInfo};
+use crate::SqliteError;
 use driver_core::column::{ColumnOrigin, TableColumn};
 use libsqlite3_sys::{
     sqlite3, sqlite3_bind_blob64, sqlite3_bind_double, sqlite3_bind_int, sqlite3_bind_int64,
     sqlite3_bind_null, sqlite3_bind_parameter_count, sqlite3_bind_parameter_name,
     sqlite3_bind_text64, sqlite3_changes, sqlite3_clear_bindings, sqlite3_column_count,
     sqlite3_column_database_name, sqlite3_column_decltype, sqlite3_column_name,
-    sqlite3_column_origin_name, sqlite3_column_table_name, sqlite3_column_type,
-    sqlite3_column_value, sqlite3_db_handle, sqlite3_finalize, sqlite3_reset, sqlite3_step,
-    sqlite3_stmt, sqlite3_value, SQLITE_DONE, SQLITE_MISUSE, SQLITE_OK, SQLITE_ROW,
+    sqlite3_column_origin_name, sqlite3_column_table_name, sqlite3_column_value, sqlite3_db_handle,
+    sqlite3_finalize, sqlite3_reset, sqlite3_step, sqlite3_stmt, sqlite3_stmt_status,
+    sqlite3_value, SQLITE_DONE, SQLITE_MISUSE, SQLITE_OK, SQLITE_ROW, SQLITE_STMTSTATUS_REPREPARE,
     SQLITE_TRANSIENT, SQLITE_UTF8,
 };
 use std::os::raw::{c_char, c_int};
@@ -86,6 +85,14 @@ impl StatementHandle {
         unsafe { expect_ret_valid!(sqlite3_column_count(self.0.as_ptr())) }
     }
 
+    /// How many times SQLite has prepared the statement again, as it does when the schema
+    /// it was compiled against changes.
+    #[inline]
+    pub(crate) fn reprepare_count(&self) -> c_int {
+        // https://sqlite.org/c3ref/stmt_status.html
+        unsafe { sqlite3_stmt_status(self.0.as_ptr(), SQLITE_STMTSTATUS_REPREPARE, 0) }
+    }
+
     #[inline]
     pub(crate) fn changes(&self) -> u64 {
         // returns the number of changes of the *last* statement; not
@@ -137,10 +144,6 @@ impl StatementHandle {
         unsafe { optional_str!(sqlite3_column_origin_name, self, index) }
     }
 
-    pub(crate) fn column_type_info(&self, index: usize) -> SqliteTypeInfo {
-        SqliteTypeInfo(DataType::from_code(self.column_type(index)))
-    }
-
     #[inline]
     pub(crate) fn column_decltype(&self, index: usize) -> Option<&str> {
         // If the Nth column of the result set is an expression or subquery,
@@ -181,7 +184,7 @@ impl StatementHandle {
 
     #[inline]
     pub(crate) fn bind_text(&self, index: usize, v: &str) -> c_int {
-        #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+        #[allow(clippy::cast_possible_truncation)]
         let encoding = SQLITE_UTF8 as u8;
 
         unsafe {
@@ -218,11 +221,6 @@ impl StatementHandle {
 
     // result values from the query
     // https://www.sqlite.org/c3ref/column_blob.html
-
-    #[inline]
-    pub(crate) fn column_type(&self, index: usize) -> c_int {
-        unsafe { sqlite3_column_type(self.0.as_ptr(), check_col_idx!(index)) }
-    }
 
     #[inline]
     pub(crate) fn column_value(&self, index: usize) -> *mut sqlite3_value {

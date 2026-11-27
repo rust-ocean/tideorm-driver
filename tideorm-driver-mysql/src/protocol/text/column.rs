@@ -100,11 +100,7 @@ pub enum ColumnType {
 
 #[derive(Debug)]
 pub(crate) struct ColumnDefinition {
-    #[allow(unused)]
-    catalog: Bytes,
     schema: Bytes,
-    #[allow(unused)]
-    table_alias: Bytes,
     table: Bytes,
     alias: Bytes,
     name: Bytes,
@@ -112,8 +108,6 @@ pub(crate) struct ColumnDefinition {
     pub(crate) max_size: u32,
     pub(crate) r#type: ColumnType,
     pub(crate) flags: ColumnFlags,
-    #[allow(unused)]
-    decimals: u8,
     pub(crate) extended: ExtendedType,
 }
 
@@ -167,9 +161,9 @@ impl ColumnDefinition {
 
 impl ProtocolDecode<'_, Capabilities> for ColumnDefinition {
     fn decode_with(mut buf: Bytes, capabilities: Capabilities) -> Result<Self, Error> {
-        let catalog = buf.get_bytes_lenenc()?;
+        buf.get_bytes_lenenc()?; // catalog
         let schema = buf.get_bytes_lenenc()?;
-        let table_alias = buf.get_bytes_lenenc()?;
+        buf.get_bytes_lenenc()?; // table alias
         let table = buf.get_bytes_lenenc()?;
         let alias = buf.get_bytes_lenenc()?;
         let name = buf.get_bytes_lenenc()?;
@@ -189,12 +183,9 @@ impl ProtocolDecode<'_, Capabilities> for ColumnDefinition {
         let max_size = buf.get_u32_le();
         let type_id = buf.get_u8();
         let flags = buf.get_u16_le();
-        let decimals = buf.get_u8();
 
         Ok(Self {
-            catalog,
             schema,
-            table_alias,
             table,
             alias,
             name,
@@ -202,7 +193,6 @@ impl ProtocolDecode<'_, Capabilities> for ColumnDefinition {
             max_size,
             r#type: ColumnType::try_from_u16(type_id)?,
             flags: ColumnFlags::from_bits_truncate(flags),
-            decimals,
             extended,
         })
     }

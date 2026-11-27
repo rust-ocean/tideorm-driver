@@ -25,7 +25,7 @@ fn require_checks_the_chain_when_given_a_root_certificate() {
 }
 
 /// Upgrades a connection to a server that reads the `SSLRequest`, answers `answer` and closes.
-fn upgrade_against(answer: u8, options: PgConnectOptions) -> crate::Result<Box<dyn Socket>> {
+fn upgrade_against(answer: u8, options: &PgConnectOptions) -> crate::Result<Box<dyn Socket>> {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let port = listener.local_addr().unwrap().port();
     let server = thread::spawn(move || {
@@ -36,7 +36,7 @@ fn upgrade_against(answer: u8, options: PgConnectOptions) -> crate::Result<Box<d
         stream.write_all(&[answer]).unwrap();
     });
     let result =
-        driver_core::rt::test_block_on(connect_tcp("127.0.0.1", port, MaybeUpgradeTls(&options)))
+        driver_core::rt::test_block_on(connect_tcp("127.0.0.1", port, MaybeUpgradeTls(options)))
             .and_then(|upgraded| upgraded);
     server.join().unwrap();
     result
@@ -44,13 +44,13 @@ fn upgrade_against(answer: u8, options: PgConnectOptions) -> crate::Result<Box<d
 
 #[test]
 fn only_prefer_goes_on_unencrypted_when_the_server_refuses_tls() {
-    assert!(upgrade_against(b'N', mode(PgSslMode::Prefer)).is_ok());
+    assert!(upgrade_against(b'N', &mode(PgSslMode::Prefer)).is_ok());
     for refused in [
         PgSslMode::Require,
         PgSslMode::VerifyCa,
         PgSslMode::VerifyFull,
     ] {
-        match upgrade_against(b'N', mode(refused)) {
+        match upgrade_against(b'N', &mode(refused)) {
             Err(Error::Tls(_)) => {}
             other => panic!("{refused:?}: {:?}", other.map(drop)),
         }
@@ -60,8 +60,8 @@ fn only_prefer_goes_on_unencrypted_when_the_server_refuses_tls() {
 #[test]
 fn a_failed_handshake_never_falls_back_to_plain_text() {
     // The server agrees to TLS and closes: even `prefer` must not go on unencrypted.
-    if crate::net::tls::available() {
-        assert!(upgrade_against(b'S', mode(PgSslMode::Prefer)).is_err());
+    if tls::available() {
+        assert!(upgrade_against(b'S', &mode(PgSslMode::Prefer)).is_err());
     }
-    assert!(upgrade_against(b'S', mode(PgSslMode::Require)).is_err());
+    assert!(upgrade_against(b'S', &mode(PgSslMode::Require)).is_err());
 }

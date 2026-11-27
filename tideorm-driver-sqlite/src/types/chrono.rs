@@ -90,23 +90,23 @@ impl Encode<'_, Sqlite> for NaiveTime {
 
 impl<'r> Decode<'r, Sqlite> for DateTime<Utc> {
     fn decode(value: SqliteValueRef<'r>) -> Result<Self, BoxDynError> {
-        Ok(Utc.from_utc_datetime(&decode_datetime(value)?.naive_utc()))
+        Ok(Utc.from_utc_datetime(&decode_datetime(&value)?.naive_utc()))
     }
 }
 
 impl<'r> Decode<'r, Sqlite> for DateTime<Local> {
     fn decode(value: SqliteValueRef<'r>) -> Result<Self, BoxDynError> {
-        Ok(Local.from_utc_datetime(&decode_datetime(value)?.naive_utc()))
+        Ok(Local.from_utc_datetime(&decode_datetime(&value)?.naive_utc()))
     }
 }
 
 impl<'r> Decode<'r, Sqlite> for DateTime<FixedOffset> {
     fn decode(value: SqliteValueRef<'r>) -> Result<Self, BoxDynError> {
-        decode_datetime(value)
+        decode_datetime(&value)
     }
 }
 
-fn decode_datetime(value: SqliteValueRef<'_>) -> Result<DateTime<FixedOffset>, BoxDynError> {
+fn decode_datetime(value: &SqliteValueRef<'_>) -> Result<DateTime<FixedOffset>, BoxDynError> {
     let dt = match value.type_info().0 {
         DataType::Text => decode_datetime_from_text(value.text_borrowed()?),
         DataType::Int4 | DataType::Integer => decode_datetime_from_int(value.int64()?),
@@ -181,7 +181,7 @@ pub(super) fn decode_datetime_from_float(value: f64) -> Option<DateTime<FixedOff
 
 impl<'r> Decode<'r, Sqlite> for NaiveDateTime {
     fn decode(value: SqliteValueRef<'r>) -> Result<Self, BoxDynError> {
-        Ok(decode_datetime(value)?.naive_local())
+        Ok(decode_datetime(&value)?.naive_local())
     }
 }
 

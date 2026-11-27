@@ -4,7 +4,7 @@ use crate::common::StatementCache;
 use crate::connection::{sasl, stream::PgStream};
 use crate::error::Error;
 use crate::io::StatementId;
-use crate::message::{Authentication, BackendKeyData, BackendMessageFormat, Password, Startup};
+use crate::message::{Authentication, BackendMessageFormat, Password, Startup};
 use crate::{PgConnectOptions, PgConnection};
 
 use super::PgConnectionInner;
@@ -56,9 +56,6 @@ impl PgConnection {
         // provisionally acceptable, and what additional
         // authentication is required (if any).
 
-        let mut process_id = 0;
-        let mut secret_key = 0;
-
         loop {
             let message = stream.recv().await?;
             match message.format {
@@ -106,15 +103,8 @@ impl PgConnection {
                     }
                 },
 
-                BackendMessageFormat::BackendKeyData => {
-                    // provides secret-key data that the frontend must save if it wants to be
-                    // able to issue cancel requests later
-
-                    let data: BackendKeyData = message.decode()?;
-
-                    process_id = data.process_id;
-                    secret_key = data.secret_key;
-                }
+                // The key a cancel request names: the driver sends none, so it keeps none.
+                BackendMessageFormat::BackendKeyData => {}
 
                 BackendMessageFormat::ReadyForQuery => {
                     // start-up is completed (the stream has read the message).
@@ -134,14 +124,13 @@ impl PgConnection {
         Ok(PgConnection {
             inner: Box::new(PgConnectionInner {
                 stream,
-                process_id,
-                secret_key,
                 transaction_depth: 0,
                 pending_ready_for_query_count: 0,
                 next_statement_id: StatementId::NAMED_START,
                 cache_statement: StatementCache::new(options.statement_cache_capacity),
                 closing: Vec::new(),
                 parsing: None,
+                dropped: Default::default(),
                 cache_type_oid: HashMap::new(),
                 cache_type_info: HashMap::new(),
                 cache_elem_type_to_array: HashMap::new(),

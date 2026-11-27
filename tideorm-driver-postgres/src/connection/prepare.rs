@@ -8,7 +8,8 @@ use crate::message::{
 };
 use crate::statement::PgStatementMetadata;
 use crate::{PgConnection, PgTypeInfo};
-use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, PoisonError};
 
 async fn prepare(
     conn: &mut PgConnection,
@@ -64,41 +65,67 @@ async fn prepare(
         // each SYNC produces one READY FOR QUERY
         conn.recv_ready_for_query().await?;
         // Resolving the types may run statements of its own, whose prepare would
-        // close a statement still marked as parsing.
+        // close a statement still marked as parsing, so a guard holds it instead:
+        // failing or dropped from here, the prepare leaves it to be closed.
+        let mut unclaimed = CloseIfUnclaimed {
+            id: persistent.then_some(id),
+            queue: Arc::clone(&conn.inner.dropped),
+        };
         conn.inner.parsing = None;
 
-        let resolved = async {
-            let metadata = conn
-                .resolve_statement_metadata::<true>(
-                    Some(parameters),
-                    row_desc,
-                    resolve_column_origin,
-                )
-                .await?;
+        let metadata = conn
+            .resolve_statement_metadata::<true>(Some(parameters), row_desc, resolve_column_origin)
+            .await?;
 
-            // ensure that if we did fetch custom data, we wait until we are fully ready before
-            // continuing
-            conn.wait_until_ready().await?;
-
-            Ok::<_, Error>(metadata)
-        }
-        .await;
-
-        // shortcut: a prepare dropped while it resolves types (only types or column
-        // origins the connection has not cached yet) leaves its statement open until
-        // the connection closes; track it past this point if such leaks show up.
-        match resolved {
-            Ok(metadata) => metadata,
-            Err(error) => {
-                if persistent {
-                    conn.inner.closing.push(id);
-                }
-                return Err(error);
-            }
-        }
+        // ensure that if we did fetch custom data, we wait until we are fully ready before
+        // continuing
+        conn.wait_until_ready().await?;
+        unclaimed.id = None;
+        metadata
     };
 
     Ok((id, metadata))
+}
+
+/// A named statement whose prepare is resolving its types, queued for closing when the
+/// prepare fails or is dropped before it claims it.
+struct CloseIfUnclaimed {
+    id: Option<StatementId>,
+    queue: Arc<DroppedStatements>,
+}
+
+impl Drop for CloseIfUnclaimed {
+    fn drop(&mut self) {
+        if let Some(id) = self.id {
+            self.queue.push(id);
+        }
+    }
+}
+
+/// Named statements whose prepare was dropped while it resolved their types, for the
+/// connection to close. The flag spares every execution the lock while there are none.
+#[derive(Default)]
+pub(crate) struct DroppedStatements {
+    any: AtomicBool,
+    ids: Mutex<Vec<StatementId>>,
+}
+
+impl DroppedStatements {
+    fn push(&self, id: StatementId) {
+        self.ids
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .push(id);
+        // Set after the id is in, so a reader that finds the flag finds the id.
+        self.any.store(true, Ordering::Release);
+    }
+
+    /// Move the queued statements to the end of `closing`.
+    fn take_into(&self, closing: &mut Vec<StatementId>) {
+        if self.any.swap(false, Ordering::Acquire) {
+            closing.append(&mut self.ids.lock().unwrap_or_else(PoisonError::into_inner));
+        }
+    }
 }
 
 async fn recv_desc_params(conn: &mut PgConnection) -> Result<ParameterDescription, Error> {
@@ -164,10 +191,7 @@ impl PgConnection {
         metadata: Option<Arc<PgStatementMetadata>>,
         resolve_column_origin: bool,
     ) -> Result<(StatementId, Arc<PgStatementMetadata>), Error> {
-        // a statement an earlier prepare left behind closes with the next execution
-        if let Some(id) = self.inner.parsing.take() {
-            self.inner.closing.push(id);
-        }
+        self.reclaim_left_statements();
         if let Some(statement) = self.inner.cache_statement.get_mut(sql) {
             return Ok((*statement).clone());
         }
@@ -189,6 +213,16 @@ impl PgConnection {
         }
 
         Ok(statement)
+    }
+
+    /// Queues for closing, with the next execution's messages, the named statements
+    /// earlier prepares left behind: failed or dropped before the server answered their
+    /// Parse, or while resolving their types.
+    pub(super) fn reclaim_left_statements(&mut self) {
+        if let Some(id) = self.inner.parsing.take() {
+            self.inner.closing.push(id);
+        }
+        self.inner.dropped.take_into(&mut self.inner.closing);
     }
 
     /// Caches a statement the server has parsed; one the cache evicts is closed with the next

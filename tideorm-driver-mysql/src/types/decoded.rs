@@ -67,7 +67,7 @@ impl MySqlValueRef<'_> {
             | ColumnType::LongLong
             | ColumnType::Year
             | ColumnType::Bit => {
-                let value = super::int::integer_decode(self.clone())?;
+                let value = super::int::integer_decode(self)?;
                 if ty.flags.contains(ColumnFlags::UNSIGNED) || ty.r#type == ColumnType::Bit {
                     V::Unsigned(value.try_into()?)
                 } else {

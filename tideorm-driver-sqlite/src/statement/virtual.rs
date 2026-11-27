@@ -1,7 +1,7 @@
 #![allow(clippy::rc_buffer)]
 
 use std::cmp;
-use std::os::raw::c_char;
+use std::os::raw::{c_char, c_int};
 use std::ptr::{null, null_mut, NonNull};
 use std::sync::Arc;
 
@@ -45,6 +45,9 @@ pub struct VirtualStatement {
 
     // each set of column names
     pub(crate) column_names: SmallVec<[Arc<HashMap<UStr, usize>>; 1]>,
+
+    // each statement's re-prepare count when its columns were described
+    described_at: SmallVec<[c_int; 1]>,
 }
 
 pub struct PreparedStatement<'a> {
@@ -71,6 +74,7 @@ impl VirtualStatement {
             index: None,
             columns: SmallVec::with_capacity(1),
             column_names: SmallVec::with_capacity(1),
+            described_at: SmallVec::with_capacity(1),
         })
     }
 
@@ -91,6 +95,7 @@ impl VirtualStatement {
 
             if let Some(statement) = prepare(conn.as_ptr(), &mut self.tail, self.persistent)? {
                 let (columns, column_names) = describe(&statement);
+                self.described_at.push(statement.reprepare_count());
                 self.handles.push(statement);
                 self.columns.push(columns);
                 self.column_names.push(column_names);
@@ -100,11 +105,16 @@ impl VirtualStatement {
         Ok(self.current())
     }
 
-    /// Describe the current statement's columns again, after a schema change
-    /// re-prepared it with another number of them (a `SELECT *`).
-    pub(crate) fn describe_current_again(&mut self) {
+    /// Describe the current statement's columns again if SQLite re-prepared it since they
+    /// were described: a schema change can add, drop or rename the columns of a `SELECT *`.
+    /// SQLite re-prepares a statement only in the first step after it is reset.
+    pub(crate) fn describe_current_if_reprepared(&mut self) {
         if let Some(idx) = self.index.filter(|&idx| idx < self.handles.len()) {
-            (self.columns[idx], self.column_names[idx]) = describe(&self.handles[idx]);
+            let count = self.handles[idx].reprepare_count();
+            if count != self.described_at[idx] {
+                (self.columns[idx], self.column_names[idx]) = describe(&self.handles[idx]);
+                self.described_at[idx] = count;
+            }
         }
     }
 
@@ -145,10 +155,13 @@ fn describe(statement: &StatementHandle) -> (Arc<Vec<SqliteColumn>>, Arc<HashMap
     for i in 0..num {
         let name: UStr = statement.column_name(i).to_owned().into();
         let declared_type = statement.column_decltype(i).map(UStr::new);
+        // An expression declares no type. Its value's type is no description:
+        // there is no row when the statement is prepared, and one when it is
+        // described again after a re-prepare.
         let type_info = declared_type
             .as_deref()
             .and_then(|decl| decl.parse::<DataType>().ok())
-            .map_or_else(|| statement.column_type_info(i), SqliteTypeInfo);
+            .map_or(SqliteTypeInfo(DataType::Null), SqliteTypeInfo);
 
         columns.push(SqliteColumn {
             ordinal: i,

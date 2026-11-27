@@ -97,10 +97,7 @@ impl Packet<Bytes> {
         if capabilities.contains(Capabilities::DEPRECATE_EOF) {
             let ok = self.ok()?;
 
-            Ok(EofPacket {
-                warnings: ok.warnings,
-                status: ok.status,
-            })
+            Ok(EofPacket { status: ok.status })
         } else {
             self.decode_with(capabilities)
         }

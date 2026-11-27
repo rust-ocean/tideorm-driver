@@ -41,6 +41,6 @@ impl Encode<'_, MySql> for bool {
 
 impl Decode<'_, MySql> for bool {
     fn decode(value: MySqlValueRef<'_>) -> Result<Self, BoxDynError> {
-        Ok(super::int::integer_decode(value)? != 0)
+        Ok(super::int::integer_decode(&value)? != 0)
     }
 }

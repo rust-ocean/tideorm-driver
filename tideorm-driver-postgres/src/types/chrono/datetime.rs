@@ -5,7 +5,6 @@ use crate::error::BoxDynError;
 use crate::types::Type;
 use crate::{PgArgumentBuffer, PgHasArrayType, PgTypeInfo, PgValueFormat, PgValueRef, Postgres};
 use chrono::{DateTime, Duration, FixedOffset, Local, NaiveDateTime, Offset, TimeZone, Utc};
-use std::mem;
 
 impl Type<Postgres> for NaiveDateTime {
     fn type_info() -> PgTypeInfo {
@@ -42,7 +41,7 @@ impl Encode<'_, Postgres> for NaiveDateTime {
     }
 
     fn size_hint(&self) -> usize {
-        mem::size_of::<i64>()
+        size_of::<i64>()
     }
 }
 
@@ -73,7 +72,7 @@ impl<Tz: TimeZone> Encode<'_, Postgres> for DateTime<Tz> {
     }
 
     fn size_hint(&self) -> usize {
-        mem::size_of::<i64>()
+        size_of::<i64>()
     }
 }
 

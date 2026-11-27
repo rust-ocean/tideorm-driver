@@ -1,5 +1,3 @@
-use std::mem;
-
 use byteorder::{NetworkEndian, ReadBytesExt};
 
 use crate::decode::Decode;
@@ -68,7 +66,7 @@ impl Encode<'_, Postgres> for PgInterval {
     }
 
     fn size_hint(&self) -> usize {
-        2 * mem::size_of::<i64>()
+        2 * size_of::<i64>()
     }
 }
 
@@ -92,7 +90,7 @@ impl Encode<'_, Postgres> for std::time::Duration {
     }
 
     fn size_hint(&self) -> usize {
-        2 * mem::size_of::<i64>()
+        2 * size_of::<i64>()
     }
 }
 
@@ -135,7 +133,7 @@ impl Encode<'_, Postgres> for chrono::Duration {
     }
 
     fn size_hint(&self) -> usize {
-        2 * mem::size_of::<i64>()
+        2 * size_of::<i64>()
     }
 }
 

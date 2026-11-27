@@ -97,7 +97,7 @@ impl Encode<'_, MySql> for i64 {
 /// The integer in `value`, its bytes read by the column's signedness, so an
 /// `UNSIGNED` value past the signed range keeps its value. A `BIT` value is
 /// big-endian bytes in either format.
-pub(super) fn integer_decode(value: MySqlValueRef<'_>) -> Result<i128, BoxDynError> {
+pub(super) fn integer_decode(value: &MySqlValueRef<'_>) -> Result<i128, BoxDynError> {
     if value.type_info.r#type == ColumnType::Bit {
         let bits = value
             .as_bytes()?
@@ -137,7 +137,7 @@ macro_rules! integer_decoders {
     ($($integer:ty),+) => {$(
         impl Decode<'_, MySql> for $integer {
             fn decode(value: MySqlValueRef<'_>) -> Result<Self, BoxDynError> {
-                integer_decode(value)?.try_into().map_err(Into::into)
+                integer_decode(&value)?.try_into().map_err(Into::into)
             }
         }
     )+};

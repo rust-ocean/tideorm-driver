@@ -1,4 +1,4 @@
-use crate::encode::{Encode, IsNull};
+use crate::encode::Encode;
 use crate::io::MySqlBufMutExt;
 use crate::protocol::text::{ColumnFlags, ColumnType};
 use crate::types::Type;
@@ -35,7 +35,7 @@ impl MySqlArguments {
         };
 
         self.types.push(ty);
-        self.null_bitmap.push(is_null);
+        self.null_bitmap.push(is_null.is_null());
         self.ends.push(self.values.len());
 
         Ok(())
@@ -131,7 +131,7 @@ pub(crate) struct NullBitMap {
 }
 
 impl NullBitMap {
-    fn push(&mut self, is_null: IsNull) {
+    fn push(&mut self, is_null: bool) {
         let byte_index = self.length / (u8::BITS as usize);
         let bit_offset = self.length % (u8::BITS as usize);
 
@@ -139,7 +139,7 @@ impl NullBitMap {
             self.bytes.push(0);
         }
 
-        self.bytes[byte_index] |= u8::from(is_null.is_null()) << bit_offset;
+        self.bytes[byte_index] |= u8::from(is_null) << bit_offset;
         self.length += 1;
     }
 }

@@ -137,7 +137,7 @@ impl Type<Postgres> for PgLQuery {
 
 impl PgHasArrayType for PgLQuery {
     fn array_type_info() -> PgTypeInfo {
-        PgTypeInfo::with_name("_lquery")
+        PgTypeInfo::array_of("lquery")
     }
 }
 

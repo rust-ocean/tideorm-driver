@@ -5,10 +5,9 @@ use crate::types::{PgPoint, Type};
 use crate::{PgArgumentBuffer, PgHasArrayType, PgTypeInfo, PgValueFormat, PgValueRef, Postgres};
 use driver_core::bytes::Buf;
 use driver_core::Error;
-use std::mem;
 use std::str::FromStr;
 
-use super::{read_points, BYTE_WIDTH};
+use super::{read_points, write_points, BYTE_WIDTH};
 
 /// ## Postgres Geometric Path type
 ///
@@ -128,17 +127,13 @@ impl PgPath {
         let header = self.header();
         buff.reserve(header.data_size());
         header.try_write(buff)?;
-
-        for point in &self.points {
-            buff.extend_from_slice(&point.x.to_be_bytes());
-            buff.extend_from_slice(&point.y.to_be_bytes());
-        }
+        write_points(buff, &self.points);
         Ok(())
     }
 }
 
 impl Header {
-    const HEADER_WIDTH: usize = mem::size_of::<i8>() + mem::size_of::<i32>();
+    const HEADER_WIDTH: usize = size_of::<i8>() + size_of::<i32>();
 
     fn data_size(&self) -> usize {
         self.length * BYTE_WIDTH * 2

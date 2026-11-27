@@ -85,7 +85,7 @@ impl Display for PgCiText {
 
 impl PgHasArrayType for PgCiText {
     fn array_type_info() -> PgTypeInfo {
-        PgTypeInfo::with_name("_citext")
+        PgTypeInfo::array_of("citext")
     }
 
     fn array_compatible(ty: &PgTypeInfo) -> bool {

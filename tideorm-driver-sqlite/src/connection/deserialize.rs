@@ -85,7 +85,7 @@ impl SqliteConnection {
 
 pub(crate) fn serialize(
     conn: &mut ConnectionState,
-    schema: Option<SchemaName>,
+    schema: Option<&SchemaName>,
 ) -> Result<SqliteOwnedBuf, Error> {
     let mut size = 0;
 
@@ -95,7 +95,7 @@ pub(crate) fn serialize(
     let buf = unsafe {
         let ptr = sqlite3_serialize(
             conn.handle.as_ptr(),
-            schema.as_ref().map_or(ptr::null(), |name| name.0.as_ptr()),
+            schema.map_or(ptr::null(), |name| name.0.as_ptr()),
             &mut size,
             0,
         );
@@ -123,16 +123,14 @@ pub(crate) fn serialize(
     // `PRAGMA <schema>.page_count` on a missing one.
     Err(SqliteError::generic(format!(
         "database {} does not exist",
-        schema
-            .as_ref()
-            .map_or("main".into(), |name| name.0.to_string_lossy())
+        schema.map_or_else(|| "main".into(), |name| name.0.to_string_lossy())
     ))
     .into())
 }
 
 pub(crate) fn deserialize(
     conn: &mut ConnectionState,
-    schema: Option<SchemaName>,
+    schema: Option<&SchemaName>,
     data: SqliteOwnedBuf,
     read_only: bool,
 ) -> Result<(), Error> {
@@ -154,7 +152,7 @@ pub(crate) fn deserialize(
     let rc = unsafe {
         sqlite3_deserialize(
             conn.handle.as_ptr(),
-            schema.as_ref().map_or(ptr::null(), |name| name.0.as_ptr()),
+            schema.map_or(ptr::null(), |name| name.0.as_ptr()),
             buf,
             size,
             capacity,

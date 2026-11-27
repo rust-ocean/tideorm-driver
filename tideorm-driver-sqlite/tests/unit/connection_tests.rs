@@ -120,7 +120,7 @@ fn a_cached_statement_reads_the_columns_a_schema_change_gave_it() {
         conn.execute("CREATE TABLE t(a INTEGER); INSERT INTO t VALUES (1)")
             .await
             .unwrap();
-        let read = || driver_core::query::query("SELECT * FROM t");
+        let read = || query("SELECT * FROM t");
         assert_eq!(
             read().fetch_one(&mut conn).await.unwrap().columns().len(),
             1
@@ -133,6 +133,14 @@ fn a_cached_statement_reads_the_columns_a_schema_change_gave_it() {
         let row = read().fetch_one(&mut conn).await.unwrap();
         assert_eq!(row.columns().len(), 2);
         assert_eq!(row.get::<String, _>("b"), "x");
+
+        // a rename keeps the number of columns, not their names
+        conn.execute("ALTER TABLE t RENAME COLUMN b TO c")
+            .await
+            .unwrap();
+        let row = read().fetch_one(&mut conn).await.unwrap();
+        assert_eq!(row.get::<String, _>("c"), "x");
+        assert!(row.try_get::<String, _>("b").is_err());
         conn.close().await.unwrap();
     });
 }
@@ -154,10 +162,7 @@ fn rows_arrive_in_order_whatever_the_row_buffer() {
             let mut conn = SqliteConnection::connect_with(&options.row_buffer_size(size))
                 .await
                 .unwrap();
-            let rows = driver_core::query::query(ROWS)
-                .fetch_all(&mut conn)
-                .await
-                .unwrap();
+            let rows = query(ROWS).fetch_all(&mut conn).await.unwrap();
             let values: Vec<i64> = rows.iter().map(|row| row.get(0)).collect();
             assert_eq!(values, (1..=1000).collect::<Vec<_>>(), "buffer {size}");
 
@@ -166,10 +171,7 @@ fn rows_arrive_in_order_whatever_the_row_buffer() {
             let last = results.iter().rev().find_map(|item| item.as_ref().right());
             assert_eq!(last.unwrap().get::<String, _>(0), "after", "buffer {size}");
 
-            let first = driver_core::query::query(ROWS)
-                .fetch_optional(&mut conn)
-                .await
-                .unwrap();
+            let first = query(ROWS).fetch_optional(&mut conn).await.unwrap();
             assert_eq!(first.unwrap().get::<i64, _>(0), 1);
             conn.close().await.unwrap();
         }
@@ -264,7 +266,7 @@ fn a_name_two_result_columns_share_reads_only_by_position() {
             .unwrap();
         let error = row.try_get::<i64, _>("id").unwrap_err();
         assert!(
-            matches!(&error, driver_core::error::Error::ColumnDecode { index, .. } if index == "id"),
+            matches!(&error, Error::ColumnDecode { index, .. } if index == "id"),
             "{error}"
         );
         assert_eq!(row.get::<i64, _>(0), 1);

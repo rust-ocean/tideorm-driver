@@ -92,27 +92,27 @@ fn kind_of(number: u16, sqlstate: Option<&str>) -> ErrorKind {
     use error_codes::*;
 
     match number {
-            error_codes::ER_DUP_KEY
-            | error_codes::ER_DUP_ENTRY
-            | error_codes::ER_DUP_UNIQUE
-            | error_codes::ER_DUP_ENTRY_WITH_KEY_NAME
-            | error_codes::ER_DUP_UNKNOWN_IN_INDEX => ErrorKind::UniqueViolation,
+            ER_DUP_KEY
+            | ER_DUP_ENTRY
+            | ER_DUP_UNIQUE
+            | ER_DUP_ENTRY_WITH_KEY_NAME
+            | ER_DUP_UNKNOWN_IN_INDEX => ErrorKind::UniqueViolation,
 
-            error_codes::ER_NO_REFERENCED_ROW
-            | error_codes::ER_NO_REFERENCED_ROW_2
-            | error_codes::ER_ROW_IS_REFERENCED
-            | error_codes::ER_ROW_IS_REFERENCED_2
-            | error_codes::ER_FK_COLUMN_NOT_NULL
-            | error_codes::ER_FK_CANNOT_DELETE_PARENT => ErrorKind::ForeignKeyViolation,
+            ER_NO_REFERENCED_ROW
+            | ER_NO_REFERENCED_ROW_2
+            | ER_ROW_IS_REFERENCED
+            | ER_ROW_IS_REFERENCED_2
+            | ER_FK_COLUMN_NOT_NULL
+            | ER_FK_CANNOT_DELETE_PARENT => ErrorKind::ForeignKeyViolation,
 
-            error_codes::ER_BAD_NULL_ERROR | error_codes::ER_NO_DEFAULT_FOR_FIELD => {
+            ER_BAD_NULL_ERROR | ER_NO_DEFAULT_FOR_FIELD => {
                 ErrorKind::NotNullViolation
             }
 
-            error_codes::ER_CHECK_CONSTRAINT_VIOLATED => ErrorKind::CheckViolation,
+            ER_CHECK_CONSTRAINT_VIOLATED => ErrorKind::CheckViolation,
 
             // https://mariadb.com/kb/en/e4025/
-            error_codes::mariadb::ER_CONSTRAINT_FAILED
+            mariadb::ER_CONSTRAINT_FAILED
                 // MySQL uses this code for a completely different error,
                 // but we can differentiate by SQLSTATE:
                 // <https://dev.mysql.com/doc/mysql-errors/8.4/en/server-error-reference.html#error_er_innodb_autoextend_size_out_of_range

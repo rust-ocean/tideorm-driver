@@ -20,7 +20,7 @@ fn offer(mechanisms: &[u8]) -> AuthenticationSasl {
 
 #[test]
 fn an_offer_of_channel_binding_alone_is_refused() {
-    driver_core::rt::test_block_on(async {
+    rt::test_block_on(async {
         let mut stream = PgStream::scripted(Vec::new());
         let error = authenticate(&mut stream, &options(), offer(b"SCRAM-SHA-256-PLUS\0"))
             .await
@@ -31,7 +31,7 @@ fn an_offer_of_channel_binding_alone_is_refused() {
 
 #[test]
 fn a_server_nonce_must_extend_the_client_nonce() {
-    driver_core::rt::test_block_on(async {
+    rt::test_block_on(async {
         let data = b"r=not-the-client-nonce,s=c2FsdA==,i=4096";
         let mut input = vec![b'R'];
         input.extend((u32::try_from(data.len()).unwrap() + 8).to_be_bytes());
@@ -98,7 +98,7 @@ fn scram_server(stored: &'static str, honest: bool) -> (u16, std::thread::JoinHa
 
         let last = String::from_utf8(message(&mut stream)).unwrap();
         let (without_proof, proof) = last.rsplit_once(",p=").unwrap();
-        let salted = driver_core::rt::test_block_on(hi(stored, salt, 4096)).unwrap();
+        let salted = rt::test_block_on(hi(stored, salt, 4096)).unwrap();
         let client_key = hmac(&salted, b"Client Key");
         let auth_message = format!("{client_first_bare},{server_first},{without_proof}");
         let signature = hmac(&Sha256::digest(&client_key), auth_message.as_bytes());
@@ -141,7 +141,7 @@ fn connect(port: u16, user: &str, password: &str) -> Result<(), Error> {
         .ssl_mode(PgSslMode::Disable)
         .username(user)
         .password(password);
-    driver_core::rt::test_block_on(PgConnection::connect_with(&options)).map(drop)
+    rt::test_block_on(PgConnection::connect_with(&options)).map(drop)
 }
 
 #[test]

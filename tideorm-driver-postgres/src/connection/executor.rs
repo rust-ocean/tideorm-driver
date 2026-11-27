@@ -88,7 +88,7 @@ impl PgConnection {
             .write_msg(Close::Portal(PortalId::UNNAMED))
     }
 
-    pub(crate) async fn run<'e, 'c: 'e, 'q: 'e>(
+    pub(crate) async fn run<'e, 'c: 'e>(
         &'c mut self,
         query: SqlStr,
         arguments: Option<PgArguments>,
@@ -120,10 +120,7 @@ impl PgConnection {
                 )
             })?;
 
-            // a statement an earlier prepare left behind closes with this execution
-            if let Some(id) = self.inner.parsing.take() {
-                self.inner.closing.push(id);
-            }
+            self.reclaim_left_statements();
 
             let cached = self.inner.cache_statement.get_mut(query.as_str()).cloned();
             // A statement parsed for other parameter types would read these values' bytes
@@ -362,8 +359,6 @@ impl<'c> Executor<'c> for &'c mut PgConnection {
         'q: 'e,
         E: 'q,
     {
-        // False positive: https://github.com/rust-lang/rust-clippy/issues/12560
-        #[allow(clippy::map_clone)]
         let metadata = query.statement().map(|s| Arc::clone(&s.metadata));
         let arguments = query.take_arguments().map_err(Error::Encode);
         let persistent = query.persistent();
@@ -391,8 +386,6 @@ impl<'c> Executor<'c> for &'c mut PgConnection {
         'q: 'e,
         E: 'q,
     {
-        // False positive: https://github.com/rust-lang/rust-clippy/issues/12560
-        #[allow(clippy::map_clone)]
         let metadata = query.statement().map(|s| Arc::clone(&s.metadata));
         let arguments = query.take_arguments().map_err(Error::Encode);
         let persistent = query.persistent();

@@ -55,10 +55,6 @@ fn samples() -> Vec<(BackendMessageFormat, Vec<Vec<u8>>)> {
             ],
         ),
         (
-            F::BackendKeyData,
-            vec![vec![0, 0, 0x30, 0x39, 0xde, 0xad, 0xbe, 0xef]],
-        ),
-        (
             F::CommandComplete,
             vec![b"INSERT 0 5\0".to_vec(), b"CREATE TABLE\0".to_vec()],
         ),
@@ -110,7 +106,6 @@ fn decode(format: &BackendMessageFormat, body: Bytes) -> bool {
                 }
             })
             .is_ok(),
-        F::BackendKeyData => BackendKeyData::decode_body(body).is_ok(),
         F::CommandComplete => CommandComplete::decode_body(body)
             .map(|done| done.rows_affected())
             .is_ok(),
@@ -138,8 +133,9 @@ fn decode(format: &BackendMessageFormat, body: Bytes) -> bool {
         F::ParseComplete => ParseComplete::decode_body(body).is_ok(),
         F::ReadyForQuery => ReadyForQuery::decode_body(body).is_ok(),
         F::RowDescription => RowDescription::decode_body(body).is_ok(),
-        // the driver reads only the format of these, which have no body
-        F::BindComplete
+        // the driver reads only the format of these: they have no body, or one it ignores
+        F::BackendKeyData
+        | F::BindComplete
         | F::CloseComplete
         | F::EmptyQueryResponse
         | F::NoData

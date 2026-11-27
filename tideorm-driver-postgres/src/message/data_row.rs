@@ -59,7 +59,6 @@ impl BackendMessage for DataRow {
             // No value bytes follow in the NULL case.
             //
             // we know `offset` is within range of `buf.len()` from the above check
-            #[allow(clippy::cast_possible_truncation)]
             let length = BigEndian::read_i32(&buf[(offset as usize)..]);
 
             if let Ok(length) = u32::try_from(length) {

@@ -2,23 +2,23 @@ use super::*;
 
 #[test]
 fn ok_packets_are_read_with_either_header() {
-    // (packet, affected rows, last insert ID, warnings, status)
+    // (packet, affected rows, last insert ID, status)
     #[rustfmt::skip]
-    let cases: [(&[u8], u64, u64, u16, Status); 3] = [
+    let cases: [(&[u8], u64, u64, Status); 3] = [
         (
-            b"\x00\x00\x00\x02@\x00\x00", 0, 0, 0,
+            b"\x00\x00\x00\x02@\x00\x00", 0, 0,
             Status::SERVER_STATUS_AUTOCOMMIT | Status::SERVER_SESSION_STATE_CHANGED,
         ),
         // 0xfe header, with an info string after the fixed fields
-        (b"\xfe\x01\x00\x02\x00\x00\x00\x05\x09info data", 1, 0, 0, Status::SERVER_STATUS_AUTOCOMMIT),
-        (b"\xfe\x05\x64\x02\x00\x01\x00\x0e\x14extended information", 5, 100, 1, Status::SERVER_STATUS_AUTOCOMMIT),
+        (b"\xfe\x01\x00\x02\x00\x00\x00\x05\x09info data", 1, 0, Status::SERVER_STATUS_AUTOCOMMIT),
+        (b"\xfe\x05\x64\x02\x00\x01\x00\x0e\x14extended information", 5, 100, Status::SERVER_STATUS_AUTOCOMMIT),
     ];
 
-    for (packet, affected_rows, last_insert_id, warnings, status) in cases {
+    for (packet, affected_rows, last_insert_id, status) in cases {
         let ok = OkPacket::decode(Bytes::from_static(packet)).unwrap();
         assert_eq!(
-            (ok.affected_rows, ok.last_insert_id, ok.warnings, ok.status),
-            (affected_rows, last_insert_id, warnings, status),
+            (ok.affected_rows, ok.last_insert_id, ok.status),
+            (affected_rows, last_insert_id, status),
             "{packet:?}"
         );
     }

@@ -11,7 +11,6 @@ pub struct OkPacket {
     pub affected_rows: u64,
     pub last_insert_id: u64,
     pub status: Status,
-    pub warnings: u16,
 }
 
 impl ProtocolDecode<'_> for OkPacket {
@@ -38,13 +37,11 @@ impl ProtocolDecode<'_> for OkPacket {
         }
 
         let status = Status::from_bits_truncate(buf.get_u16_le());
-        let warnings = buf.get_u16_le();
 
         Ok(Self {
             affected_rows,
             last_insert_id,
             status,
-            warnings,
         })
     }
 }

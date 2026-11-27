@@ -118,26 +118,12 @@ impl PgTypeInfo {
     /// a value of this type. The fetched OID will be cached per-connection.
     ///
     /// ### Note: Type Names Prefixed with `_`
-    /// In `pg_catalog.pg_type`, Postgres prefixes a type name with `_` to denote an array of that
-    /// type, e.g. `int4[]` actually exists in `pg_type` as `_int4`.
+    /// PostgreSQL names an array type after its element with a `_` prefix (`int4[]` is `_int4`
+    /// in `pg_type`), so a name starting with `_` is read as an array of the rest. Declare an
+    /// array type with [`PgTypeInfo::array_of()`], which also resolves the element in another
+    /// schema; a `PgHasArrayType` impl returns that.
     ///
-    /// Previously, it was necessary in manual [`PgHasArrayType`][crate::PgHasArrayType] impls
-    /// to return [`PgTypeInfo::with_name()`] with the type name prefixed with `_` to denote
-    /// an array type, but this would not work with schema-qualified names.
-    ///
-    /// As of 0.8, [`PgTypeInfo::array_of()`] is used to declare an array type,
-    /// and the Postgres driver is now able to properly resolve arrays of custom types,
-    /// even in other schemas, which was not previously supported.
-    ///
-    /// It is highly recommended to migrate existing usages to [`PgTypeInfo::array_of()`] where
-    /// applicable.
-    ///
-    /// However, to maintain compatibility, the driver now infers any type name prefixed with `_`
-    /// to be an array of that type. This may introduce some breakages for types which use
-    /// a `_` prefix but which are not arrays.
-    ///
-    /// As a workaround, type names with `_` as a prefix but which are not arrays should be wrapped
-    /// in quotes, e.g.:
+    /// A type whose own name starts with `_` and is not an array is named in quotes:
     /// ```rust
     /// use driver::postgres::{PgTypeInfo, Postgres};
     /// use driver::{Type, TypeInfo};

@@ -54,7 +54,6 @@ impl PgConnection {
     ///
     /// Command examples and accepted formats for `COPY` data are shown here:
     /// <https://www.postgresql.org/docs/current/sql-copy.html>
-    #[allow(clippy::needless_lifetimes)]
     pub async fn copy_out_raw<'c>(
         &'c mut self,
         statement: &str,

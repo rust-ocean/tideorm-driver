@@ -51,7 +51,7 @@ fn other_numbers_fall_back_to_their_sqlstate() {
 #[test]
 fn a_vitess_parser_error_is_a_syntax_error() {
     let error = |message: &str| {
-        MySqlDatabaseError(crate::protocol::response::ErrPacket {
+        MySqlDatabaseError(ErrPacket {
             error_code: 1105,
             sql_state: Some("HY000".into()),
             error_message: message.into(),

@@ -5,7 +5,6 @@ use crate::error::BoxDynError;
 use crate::types::Type;
 use crate::{PgArgumentBuffer, PgHasArrayType, PgTypeInfo, PgValueFormat, PgValueRef, Postgres};
 use chrono::NaiveTime;
-use std::mem;
 
 impl Type<Postgres> for NaiveTime {
     fn type_info() -> PgTypeInfo {
@@ -30,7 +29,7 @@ impl Encode<'_, Postgres> for NaiveTime {
     }
 
     fn size_hint(&self) -> usize {
-        mem::size_of::<u64>()
+        size_of::<u64>()
     }
 }
 

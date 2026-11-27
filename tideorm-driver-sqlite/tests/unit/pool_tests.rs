@@ -8,13 +8,13 @@ async fn wait_until(what: &str, mut done: impl FnMut() -> bool) {
     let deadline = Instant::now() + Duration::from_secs(5);
     while !done() {
         assert!(Instant::now() < deadline, "timed out waiting until {what}");
-        driver_core::rt::sleep(Duration::from_millis(5)).await;
+        rt::sleep(Duration::from_millis(5)).await;
     }
 }
 
 #[test]
 fn a_checkout_takes_the_connection_released_last() {
-    driver_core::rt::test_block_on(async {
+    rt::test_block_on(async {
         let pool = PoolOptions::<Sqlite>::new()
             .max_connections(3)
             .connect("sqlite::memory:")
@@ -37,7 +37,7 @@ fn a_checkout_takes_the_connection_released_last() {
         }
 
         let mut conn = pool.acquire().await.unwrap();
-        let tag: i64 = driver_core::query::query("SELECT tag FROM me")
+        let tag: i64 = query::query("SELECT tag FROM me")
             .fetch_one(&mut *conn)
             .await
             .unwrap()
@@ -56,7 +56,7 @@ fn a_settled_connection_is_back_as_it_drops() {
     use driver_core::connection::Connection;
     use driver_core::transaction::TransactionState;
 
-    driver_core::rt::test_block_on(async {
+    rt::test_block_on(async {
         let pool = PoolOptions::<Sqlite>::new()
             .max_connections(3)
             .connect("sqlite::memory:")
@@ -87,7 +87,7 @@ fn a_settled_connection_is_back_as_it_drops() {
 
 #[test]
 fn an_idle_connection_reaches_its_idle_timeout() {
-    driver_core::rt::test_block_on(async {
+    rt::test_block_on(async {
         let pool = PoolOptions::<Sqlite>::new()
             .max_connections(2)
             .min_connections(0)

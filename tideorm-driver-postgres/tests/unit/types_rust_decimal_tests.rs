@@ -73,7 +73,7 @@ fn decimals_encode_to_numerics_and_decode_back_unchanged() {
 fn mult_overflow() {
     //  -24_0711_6702_1036_7100_2022_8579_3280.00
     let large_negative_number = PgNumeric::Number {
-        sign: PgNumericSign::Negative,
+        sign: Negative,
         scale: 0,
         weight: 7,
         digits: vec![24, 711, 6702, 1036, 7100, 2022, 8579, 3280],

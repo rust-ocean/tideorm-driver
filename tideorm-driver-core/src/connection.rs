@@ -224,6 +224,23 @@ pub fn decode_url_part(part: &str) -> Result<Cow<'_, str>, Error> {
         .map_err(Error::config)
 }
 
+/// The user name, password and database a server's connection URL names, each
+/// percent-decoded; `None` for one it leaves out.
+pub fn url_login(url: &Url) -> Result<[Option<String>; 3], Error> {
+    fn decoded(part: Option<&str>) -> Result<Option<String>, Error> {
+        part.map(|part| decode_url_part(part).map(Cow::into_owned))
+            .transpose()
+    }
+    fn named(part: &str) -> Option<&str> {
+        (!part.is_empty()).then_some(part)
+    }
+    Ok([
+        decoded(named(url.username()))?,
+        decoded(url.password())?,
+        decoded(named(url.path().trim_start_matches('/')))?,
+    ])
+}
+
 #[cfg(test)]
 #[path = "../tests/unit/connection_tests.rs"]
 mod tests;

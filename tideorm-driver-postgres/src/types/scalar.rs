@@ -51,7 +51,7 @@ pg_type! {
 
 /// A number in either format: its `N` big-endian bytes, read by `read`, or decimal text.
 fn decode_number<T, const N: usize>(
-    value: PgValueRef<'_>,
+    value: &PgValueRef<'_>,
     read: fn([u8; N]) -> T,
 ) -> Result<T, BoxDynError>
 where
@@ -92,7 +92,7 @@ impl Encode<'_, Postgres> for f32 {
 
 impl Decode<'_, Postgres> for f32 {
     fn decode(value: PgValueRef<'_>) -> Result<Self, BoxDynError> {
-        decode_number(value, f32::from_be_bytes)
+        decode_number(&value, f32::from_be_bytes)
     }
 }
 
@@ -105,7 +105,7 @@ impl Encode<'_, Postgres> for f64 {
 
 impl Decode<'_, Postgres> for f64 {
     fn decode(value: PgValueRef<'_>) -> Result<Self, BoxDynError> {
-        decode_number(value, f64::from_be_bytes)
+        decode_number(&value, f64::from_be_bytes)
     }
 }
 
@@ -118,7 +118,7 @@ impl Encode<'_, Postgres> for Oid {
 
 impl Decode<'_, Postgres> for Oid {
     fn decode(value: PgValueRef<'_>) -> Result<Self, BoxDynError> {
-        decode_number(value, u32::from_be_bytes).map(Oid)
+        decode_number(&value, u32::from_be_bytes).map(Oid)
     }
 }
 

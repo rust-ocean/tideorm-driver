@@ -5,7 +5,7 @@ use crate::io::ProtocolDecode;
 use crate::protocol::response::Status;
 use crate::protocol::Capabilities;
 
-/// Marks the end of a result set, returning status and warnings.
+/// Marks the end of a result set, returning its status.
 ///
 /// # Note
 ///
@@ -13,8 +13,6 @@ use crate::protocol::Capabilities;
 /// older MySQL versions.
 #[derive(Debug)]
 pub struct EofPacket {
-    #[allow(dead_code)]
-    pub warnings: u16,
     pub status: Status,
 }
 
@@ -35,10 +33,10 @@ impl ProtocolDecode<'_, Capabilities> for EofPacket {
             ));
         }
 
-        let warnings = buf.get_u16_le();
+        buf.advance(2); // warnings
         let status = Status::from_bits_truncate(buf.get_u16_le());
 
-        Ok(Self { status, warnings })
+        Ok(Self { status })
     }
 }
 

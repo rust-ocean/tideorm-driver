@@ -38,10 +38,10 @@ pub(super) fn integer_decode(value: PgValueRef<'_>) -> Result<i64, BoxDynError> 
     if *value.type_info() == PgTypeInfo::OID {
         return Ok(Oid::decode(value)?.0.into());
     }
-    int_decode(value)
+    int_decode(&value)
 }
 
-fn int_decode(value: PgValueRef<'_>) -> Result<i64, BoxDynError> {
+fn int_decode(value: &PgValueRef<'_>) -> Result<i64, BoxDynError> {
     Ok(match value.format() {
         PgValueFormat::Text => value.as_str()?.parse()?,
         PgValueFormat::Binary => {
@@ -91,7 +91,7 @@ impl Decode<'_, Postgres> for i8 {
         // note: decoding here is for the `"char"` type as Postgres does not have a native 1-byte integer type.
         // https://github.com/postgres/postgres/blob/master/src/backend/utils/adt/char.c#L58-L60
         match value.format() {
-            PgValueFormat::Binary => int_decode(value)?.try_into().map_err(Into::into),
+            PgValueFormat::Binary => int_decode(&value)?.try_into().map_err(Into::into),
             PgValueFormat::Text => {
                 let text = value.as_str()?;
 

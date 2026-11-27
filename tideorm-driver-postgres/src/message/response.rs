@@ -136,7 +136,7 @@ impl ProtocolDecode<'_> for Notice {
 
             match field {
                 b'S' => {
-                    severity_s = from_utf8(&buf[v.clone()])
+                    severity_s = from_utf8(&buf[v])
                         // If the error string is not UTF-8, we have no hope of interpreting it,
                         // localized or not. The `V` field would likely fail to parse as well.
                         .map_err(|_| notice_protocol_err())?
@@ -149,7 +149,7 @@ impl ProtocolDecode<'_> for Notice {
                     // Propagate errors here, because V is not localized and
                     // thus we are missing a possible variant.
                     severity_v = Some(
-                        from_utf8(&buf[v.clone()])
+                        from_utf8(&buf[v])
                             .map_err(|_| notice_protocol_err())?
                             .try_into()?,
                     );

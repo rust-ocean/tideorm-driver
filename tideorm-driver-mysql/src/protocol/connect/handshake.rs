@@ -16,8 +16,6 @@ pub(crate) struct Handshake {
     #[allow(unused)]
     pub(crate) protocol_version: u8,
     pub(crate) server_version: String,
-    #[allow(unused)]
-    pub(crate) connection_id: u32,
     pub(crate) server_capabilities: Capabilities,
     #[allow(unused)]
     pub(crate) server_default_collation: u8,
@@ -44,7 +42,7 @@ impl ProtocolDecode<'_> for Handshake {
             ));
         }
 
-        let connection_id = buf.get_u32_le(); // int<4>
+        buf.advance(4); // connection id: int<4>
         let auth_plugin_data_1 = buf.get_bytes(8)?; // string<8>
 
         buf.advance(1); // reserved: string<1>
@@ -91,7 +89,6 @@ impl ProtocolDecode<'_> for Handshake {
         Ok(Self {
             protocol_version,
             server_version,
-            connection_id,
             server_default_collation: collation,
             status,
             server_capabilities: capabilities,

@@ -41,16 +41,6 @@ pub struct PgConnectionInner {
     // wrapped in a buffered stream
     pub(crate) stream: PgStream,
 
-    // process id of this backend
-    // used to send cancel requests
-    #[allow(dead_code)]
-    process_id: u32,
-
-    // secret key of this backend
-    // used to send cancel requests
-    #[allow(dead_code)]
-    secret_key: u32,
-
     // sequence of statement IDs for use in preparing statements
     // in PostgreSQL, the statement is prepared to a user-supplied identifier
     next_statement_id: StatementId,
@@ -64,6 +54,10 @@ pub struct PgConnectionInner {
     // a named statement whose Parse is in flight; if its prepare fails or is
     // dropped before reading the server's answer, the next prepare closes it
     parsing: Option<StatementId>,
+
+    // named statements whose prepare was dropped while it resolved their types;
+    // the next execution or prepare closes them
+    dropped: Arc<prepare::DroppedStatements>,
 
     // cache user-defined types by id <-> info
     cache_type_info: HashMap<Oid, PgTypeInfo>,

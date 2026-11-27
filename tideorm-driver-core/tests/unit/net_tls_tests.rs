@@ -42,8 +42,8 @@ fn handshake_with(
     .unwrap()
     .with_no_client_auth()
     .with_single_cert(
-        certs_from_pem(cert.as_bytes().to_vec()).unwrap(),
-        private_key_from_pem(key.as_bytes().to_vec()).unwrap(),
+        certs_from_pem(cert.as_bytes()).unwrap(),
+        private_key_from_pem(key.as_bytes()).unwrap(),
     )
     .unwrap();
     let server = thread::spawn(move || {

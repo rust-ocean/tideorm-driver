@@ -13,7 +13,6 @@ use crate::error::Error;
 use crate::io::PgBufMutExt;
 
 mod authentication;
-mod backend_key_data;
 mod bind;
 mod close;
 mod command_complete;
@@ -35,7 +34,6 @@ mod ssl_request;
 mod startup;
 
 pub use authentication::{Authentication, AuthenticationSasl};
-pub use backend_key_data::BackendKeyData;
 pub use bind::Bind;
 pub use close::Close;
 pub use command_complete::CommandComplete;

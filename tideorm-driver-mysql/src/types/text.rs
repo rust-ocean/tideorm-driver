@@ -19,13 +19,12 @@ use crate::protocol::text::ColumnType;
 use crate::types::{Text, Type};
 use crate::{MySql, MySqlTypeInfo, MySqlValueRef};
 
-fn encode_text(value: &impl Display, buf: &mut Vec<u8>) -> Result<IsNull, BoxDynError> {
+fn encode_text(value: &impl Display, buf: &mut Vec<u8>) -> IsNull {
     buf.put_str_lenenc(&value.to_string());
-
-    Ok(IsNull::No)
+    IsNull::No
 }
 
-fn decode_text<T>(value: MySqlValueRef<'_>) -> Result<T, BoxDynError>
+fn decode_text<T>(value: &MySqlValueRef<'_>) -> Result<T, BoxDynError>
 where
     T: FromStr,
     BoxDynError: From<T::Err>,
@@ -48,7 +47,7 @@ where
     T: Display,
 {
     fn encode_by_ref(&self, buf: &mut Vec<u8>) -> Result<IsNull, BoxDynError> {
-        encode_text(&self.0, buf)
+        Ok(encode_text(&self.0, buf))
     }
 }
 
@@ -58,7 +57,7 @@ where
     BoxDynError: From<<T as FromStr>::Err>,
 {
     fn decode(value: MySqlValueRef<'r>) -> Result<Self, BoxDynError> {
-        decode_text(value).map(Self)
+        decode_text(&value).map(Self)
     }
 }
 
@@ -78,13 +77,13 @@ macro_rules! impl_ip_addr {
 
         impl Encode<'_, MySql> for $ty {
             fn encode_by_ref(&self, buf: &mut Vec<u8>) -> Result<IsNull, BoxDynError> {
-                encode_text(self, buf)
+                Ok(encode_text(self, buf))
             }
         }
 
         impl Decode<'_, MySql> for $ty {
             fn decode(value: MySqlValueRef<'_>) -> Result<Self, BoxDynError> {
-                decode_text(value)
+                decode_text(&value)
             }
         }
     )*};
@@ -104,7 +103,7 @@ impl Type<MySql> for Decimal {
 
 impl Encode<'_, MySql> for Decimal {
     fn encode_by_ref(&self, buf: &mut Vec<u8>) -> Result<IsNull, BoxDynError> {
-        encode_text(self, buf)
+        Ok(encode_text(self, buf))
     }
 }
 

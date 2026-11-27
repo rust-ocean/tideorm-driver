@@ -1,4 +1,5 @@
 use super::*;
+use crate::encode::IsNull;
 
 #[test]
 fn null_bitmap_sets_one_bit_per_null_from_the_lowest() {
@@ -17,7 +18,7 @@ fn null_bitmap_sets_one_bit_per_null_from_the_lowest() {
     for (nulls, expected) in cases {
         let mut bitmap = NullBitMap::default();
         for &null in nulls {
-            bitmap.push(if null { IsNull::Yes } else { IsNull::No });
+            bitmap.push(null);
         }
         assert_eq!(&*bitmap, expected, "{nulls:?}");
     }

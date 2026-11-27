@@ -1,5 +1,7 @@
 # tideorm-driver
 
+> Part of [TideORM](https://github.com/mohamadzoh/tideorm), released with it. To use TideORM in an application, depend on [`tideorm`](https://crates.io/crates/tideorm); this crate is not meant to be used on its own.
+
 The database drivers TideORM's engine runs on, re-exported as
 `tideorm::orm::driver`. A workspace of the front crate `tideorm-driver`
 (lib `driver`, a feature per backend and runtime) and the crates behind it:

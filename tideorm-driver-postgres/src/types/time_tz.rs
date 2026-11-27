@@ -5,7 +5,6 @@ use crate::types::Type;
 use crate::{PgArgumentBuffer, PgHasArrayType, PgTypeInfo, PgValueFormat, PgValueRef, Postgres};
 use byteorder::{BigEndian, ReadBytesExt};
 use std::io::Cursor;
-use std::mem;
 
 type DefaultTime = ::chrono::NaiveTime;
 
@@ -51,7 +50,7 @@ mod chrono {
         }
 
         fn size_hint(&self) -> usize {
-            mem::size_of::<i64>() + mem::size_of::<i32>()
+            size_of::<i64>() + size_of::<i32>()
         }
     }
 

@@ -21,7 +21,7 @@ async fn rows(conn: &mut SqliteConnection) -> i64 {
         .get(0)
 }
 
-fn refused(error: Error) {
+fn refused(error: &Error) {
     assert!(matches!(error, Error::InvalidArgument(_)), "{error:?}");
 }
 
@@ -39,13 +39,13 @@ fn a_parameter_without_a_value_is_refused() {
                 .execute(&mut conn)
                 .await
                 .unwrap_err();
-            refused(error);
+            refused(&error);
         }
         let error = query::<Sqlite>("INSERT INTO t VALUES (1, 2); INSERT INTO t VALUES (?, ?)")
             .execute(&mut conn)
             .await
             .unwrap_err();
-        refused(error);
+        refused(&error);
         // The first statement ran, as statements before a failing one do.
         assert_eq!(rows(&mut conn).await, 1);
     });
@@ -63,7 +63,7 @@ fn a_parameter_numbered_zero_is_refused() {
                 .fetch_one(&mut conn)
                 .await
                 .unwrap_err();
-            refused(error);
+            refused(&error);
         }
         let one: i64 = query::<Sqlite>("SELECT 1")
             .fetch_one(&mut conn)
@@ -87,7 +87,7 @@ fn values_left_over_are_refused() {
             .execute(&mut conn)
             .await
             .unwrap_err();
-        refused(error);
+        refused(&error);
         assert_eq!(rows(&mut conn).await, 0);
 
         let error = query::<Sqlite>("SELECT ?2")
@@ -97,7 +97,7 @@ fn values_left_over_are_refused() {
             .fetch_one(&mut conn)
             .await
             .unwrap_err();
-        refused(error);
+        refused(&error);
 
         let error = query::<Sqlite>("INSERT INTO t VALUES (?, ?) -- two")
             .bind(1_i64)
@@ -106,7 +106,7 @@ fn values_left_over_are_refused() {
             .execute(&mut conn)
             .await
             .unwrap_err();
-        refused(error);
+        refused(&error);
     });
 }
 

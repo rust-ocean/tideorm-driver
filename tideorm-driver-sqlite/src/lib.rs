@@ -52,10 +52,10 @@ pub mod types;
 mod value;
 
 /// An alias for [`Pool`][crate::pool::Pool], specialized for SQLite.
-pub type SqlitePool = crate::pool::Pool<Sqlite>;
+pub type SqlitePool = pool::Pool<Sqlite>;
 
 /// An alias for [`PoolOptions`][crate::pool::PoolOptions], specialized for SQLite.
-pub type SqlitePoolOptions = crate::pool::PoolOptions<Sqlite>;
+pub type SqlitePoolOptions = pool::PoolOptions<Sqlite>;
 
 /// An alias for [`Executor<'_, Database = Sqlite>`][Executor].
 pub trait SqliteExecutor<'c>: Executor<'c, Database = Sqlite> {}

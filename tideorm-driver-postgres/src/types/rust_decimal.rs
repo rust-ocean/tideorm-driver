@@ -206,6 +206,5 @@ impl Decode<'_, Postgres> for Decimal {
 }
 
 #[cfg(test)]
-#[allow(clippy::zero_prefixed_literal)] // Used for clarity
 #[path = "../../tests/unit/types_rust_decimal_tests.rs"]
 mod tests;

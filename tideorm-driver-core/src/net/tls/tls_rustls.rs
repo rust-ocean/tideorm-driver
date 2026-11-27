@@ -101,8 +101,8 @@ where
     // authentication using user's key and its associated certificate
     let user_auth = match (tls_config.client_cert_path, tls_config.client_key_path) {
         (Some(cert_path), Some(key_path)) => {
-            let cert_chain = certs_from_pem(cert_path.data().await?)?;
-            let key_der = private_key_from_pem(key_path.data().await?)?;
+            let cert_chain = certs_from_pem(&cert_path.data().await?)?;
+            let key_der = private_key_from_pem(&key_path.data().await?)?;
             Some((cert_chain, key_der))
         }
         (None, None) => None,
@@ -185,7 +185,7 @@ async fn trusted_roots(tls_config: &TlsConfig<'_>) -> Result<RootCertStore, Erro
             webpki_roots::TLS_SERVER_ROOTS.iter().cloned(),
         ));
     };
-    let certs = certs_from_pem(ca.data().await?)
+    let certs = certs_from_pem(&ca.data().await?)
         .map_err(|_| Error::Tls(format!("Invalid certificate {ca}").into()))?;
     if certs.is_empty() {
         return Err(Error::Tls(format!("no certificate in {ca}").into()));
@@ -197,14 +197,14 @@ async fn trusted_roots(tls_config: &TlsConfig<'_>) -> Result<RootCertStore, Erro
     Ok(cert_store)
 }
 
-fn certs_from_pem(pem: Vec<u8>) -> Result<Vec<CertificateDer<'static>>, Error> {
-    CertificateDer::pem_slice_iter(&pem)
+fn certs_from_pem(pem: &[u8]) -> Result<Vec<CertificateDer<'static>>, Error> {
+    CertificateDer::pem_slice_iter(pem)
         .map(|result| result.map_err(|err| Error::Tls(err.into())))
         .collect()
 }
 
-fn private_key_from_pem(pem: Vec<u8>) -> Result<PrivateKeyDer<'static>, Error> {
-    match PrivateKeyDer::from_pem_slice(&pem) {
+fn private_key_from_pem(pem: &[u8]) -> Result<PrivateKeyDer<'static>, Error> {
+    match PrivateKeyDer::from_pem_slice(pem) {
         Ok(key) => Ok(key),
         Err(pem::Error::NoItemsFound) => Err(Error::Configuration("no keys found pem file".into())),
         Err(e) => Err(Error::Configuration(e.to_string().into())),

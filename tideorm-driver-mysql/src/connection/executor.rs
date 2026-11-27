@@ -103,8 +103,7 @@ impl MySqlConnection {
         Ok((id, metadata))
     }
 
-    #[allow(clippy::needless_lifetimes)]
-    pub(crate) async fn run<'e, 'c: 'e, 'q: 'e>(
+    pub(crate) async fn run<'e, 'c: 'e>(
         &'c mut self,
         sql: SqlStr,
         arguments: Option<MySqlArguments>,

@@ -1,9 +1,8 @@
-use std::mem;
-
 use driver_core::bytes::Buf;
 
 use crate::error::BoxDynError;
 use crate::types::PgPoint;
+use crate::PgArgumentBuffer;
 
 pub mod r#box;
 pub mod circle;
@@ -13,7 +12,7 @@ pub mod path;
 pub mod point;
 pub mod polygon;
 
-const BYTE_WIDTH: usize = mem::size_of::<f64>();
+const BYTE_WIDTH: usize = size_of::<f64>();
 
 /// Reads the four numbers of a BOX or LSEG in text form; `error` and the
 /// field `names` make up its messages.
@@ -64,4 +63,12 @@ fn read_points(mut bytes: &[u8], data_size: usize) -> Result<Vec<PgPoint>, BoxDy
         out_points.push(point)
     }
     Ok(out_points)
+}
+
+/// Writes the `(x, y)` pairs that follow a PATH or POLYGON header.
+fn write_points(buff: &mut PgArgumentBuffer, points: &[PgPoint]) {
+    for point in points {
+        buff.extend_from_slice(&point.x.to_be_bytes());
+        buff.extend_from_slice(&point.y.to_be_bytes());
+    }
 }

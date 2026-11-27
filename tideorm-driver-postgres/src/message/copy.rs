@@ -17,8 +17,8 @@ pub struct CopyResponseData {
 
 pub struct CopyInResponse(pub CopyResponseData);
 
-#[allow(dead_code)]
-pub struct CopyOutResponse(pub CopyResponseData);
+/// Checked as it arrives; nothing reads its columns.
+pub struct CopyOutResponse;
 
 pub struct CopyData<B>(pub B);
 
@@ -71,7 +71,8 @@ impl BackendMessage for CopyOutResponse {
 
     #[inline(always)]
     fn decode_body(buf: Bytes) -> std::result::Result<Self, Error> {
-        Ok(Self(CopyResponseData::decode(buf)?))
+        CopyResponseData::decode(buf)?;
+        Ok(Self)
     }
 }
 

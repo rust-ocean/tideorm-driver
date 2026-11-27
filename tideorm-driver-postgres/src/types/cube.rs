@@ -5,7 +5,6 @@ use crate::types::Type;
 use crate::{PgArgumentBuffer, PgHasArrayType, PgTypeInfo, PgValueFormat, PgValueRef, Postgres};
 use driver_core::bytes::Buf;
 use driver_core::Error;
-use std::mem;
 use std::str::FromStr;
 
 const BYTE_WIDTH: usize = 8;
@@ -51,7 +50,7 @@ impl Type<Postgres> for PgCube {
 
 impl PgHasArrayType for PgCube {
     fn array_type_info() -> PgTypeInfo {
-        PgTypeInfo::with_name("_cube")
+        PgTypeInfo::array_of("cube")
     }
 }
 
@@ -100,10 +99,10 @@ impl FromStr for PgCube {
 
         let point_vecs = content.split("),(").collect::<Vec<&str>>();
         if point_vecs.len() == 2 && !point_vecs.iter().any(|pv| pv.contains(',')) {
-            return parse_one_dimensional_interval(point_vecs);
+            return parse_one_dimensional_interval(&point_vecs);
         }
 
-        parse_multidimensional_interval(point_vecs)
+        parse_multidimensional_interval(&point_vecs)
     }
 }
 
@@ -252,7 +251,7 @@ fn parse_zero_volume(content: &str) -> Result<PgCube, Error> {
         .map(PgCube::ZeroVolume)
 }
 
-fn parse_one_dimensional_interval(point_vecs: Vec<&str>) -> Result<PgCube, Error> {
+fn parse_one_dimensional_interval(point_vecs: &[&str]) -> Result<PgCube, Error> {
     let x = parse_float_from_str(
         &remove_parentheses(point_vecs.first().ok_or_else(|| {
             Error::Decode(format!("Could not decode cube interval x: {:?}", point_vecs).into())
@@ -268,7 +267,7 @@ fn parse_one_dimensional_interval(point_vecs: Vec<&str>) -> Result<PgCube, Error
     Ok(PgCube::OneDimensionInterval(x, y))
 }
 
-fn parse_multidimensional_interval(point_vecs: Vec<&str>) -> Result<PgCube, Error> {
+fn parse_multidimensional_interval(point_vecs: &[&str]) -> Result<PgCube, Error> {
     point_vecs
         .iter()
         .map(|&point_vec| {
@@ -291,7 +290,7 @@ fn remove_parentheses(s: &str) -> String {
 }
 
 impl Header {
-    const PACKED_WIDTH: usize = mem::size_of::<u32>();
+    const PACKED_WIDTH: usize = size_of::<u32>();
 
     fn encoded_size(&self) -> usize {
         Self::PACKED_WIDTH + self.data_size()

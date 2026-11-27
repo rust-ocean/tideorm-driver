@@ -1,6 +1,5 @@
 use std::{
     collections::{btree_map, BTreeMap},
-    mem,
     ops::{Deref, DerefMut},
     str,
 };
@@ -224,10 +223,10 @@ impl Encode<'_, Postgres> for PgHstore {
 }
 
 fn read_length(buf: &mut &[u8]) -> Result<i32, String> {
-    if buf.len() < mem::size_of::<i32>() {
+    if buf.len() < size_of::<i32>() {
         return Err(format!(
             "expected {} bytes, got {}",
-            mem::size_of::<i32>(),
+            size_of::<i32>(),
             buf.len()
         ));
     }

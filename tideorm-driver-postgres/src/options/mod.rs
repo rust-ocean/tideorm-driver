@@ -38,8 +38,8 @@ pub struct PgConnectOptions {
 
 /// Leaves the password and the client key out: `{:?}` is how
 /// configuration ends up in logs.
-impl std::fmt::Debug for PgConnectOptions {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+impl fmt::Debug for PgConnectOptions {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("PgConnectOptions")
             .field("host", &self.host)
             .field("port", &self.port)

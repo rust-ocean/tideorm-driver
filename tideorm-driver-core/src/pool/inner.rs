@@ -368,8 +368,7 @@ impl<DB: Database> PoolInner<DB> {
         });
 
         match self.try_min_connections(deadline).await {
-            Ok(()) => (),
-            Err(Error::PoolClosed) => (),
+            Ok(()) | Err(Error::PoolClosed) => (),
             Err(Error::PoolTimedOut) => {
                 tracing::debug!("unable to complete `min_connections` maintenance before deadline")
             }

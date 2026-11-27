@@ -71,7 +71,7 @@ impl PgStream {
     #[cfg(test)]
     pub(crate) fn scripted(input: Vec<u8>) -> Self {
         Self {
-            inner: BufferedSocket::new(Box::new(driver_core::net::ScriptedSocket::new(input))),
+            inner: BufferedSocket::new(Box::new(net::ScriptedSocket::new(input))),
             notifications: None,
             parameter_statuses: BTreeMap::default(),
             server_version_num: None,

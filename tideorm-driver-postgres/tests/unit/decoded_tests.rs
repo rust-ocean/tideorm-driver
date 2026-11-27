@@ -22,7 +22,7 @@ fn binary(ty: PgTypeInfo, bytes: &[u8]) -> Option<PgDecodedValue> {
 }
 
 /// The text a binary value of `ty` decodes to.
-fn text(ty: PgTypeInfo, bytes: &[u8]) -> String {
+fn text(ty: &PgTypeInfo, bytes: &[u8]) -> String {
     match binary(ty.clone(), bytes) {
         Some(V::Text(text)) => text,
         other => panic!("{ty}: {other:?}"),
@@ -157,7 +157,7 @@ fn intervals_read_as_postgres_writes_iso_8601() {
         (i64::MIN, i32::MIN, i32::MIN, "-infinity"),
     ] {
         assert_eq!(
-            text(PgTypeInfo::INTERVAL, &interval(micros, days, months)),
+            text(&PgTypeInfo::INTERVAL, &interval(micros, days, months)),
             expected
         );
     }
@@ -209,7 +209,7 @@ fn addresses_read_as_postgres_prints_them() {
             "2001:db8::1/64",
         ),
     ] {
-        assert_eq!(text(PgTypeInfo(PgType::Inet), &bytes), expected);
+        assert_eq!(text(&PgTypeInfo(PgType::Inet), &bytes), expected);
     }
 }
 
@@ -222,7 +222,7 @@ fn zoned_times_and_money_read_exactly() {
         (43_200_000_000, -19_815, "12:00:00+05:30:15"),
         (86_400_000_000, 3_600, "24:00:00-01"),
     ] {
-        assert_eq!(text(PgTypeInfo::TIMETZ, &timetz(micros, west)), expected);
+        assert_eq!(text(&PgTypeInfo::TIMETZ, &timetz(micros, west)), expected);
     }
     for cents in [123_456_i64, -1, i64::MAX] {
         assert_eq!(
@@ -236,18 +236,21 @@ fn zoned_times_and_money_read_exactly() {
 fn ranges_read_as_postgres_prints_them() {
     let int4 = |n: i32| n.to_be_bytes();
     assert_eq!(
-        text(PgTypeInfo::INT4_RANGE, &range(0x02, &[&int4(1), &int4(10)])),
+        text(
+            &PgTypeInfo::INT4_RANGE,
+            &range(0x02, &[&int4(1), &int4(10)])
+        ),
         "[1,10)"
     );
-    assert_eq!(text(PgTypeInfo::INT4_RANGE, &range(0x01, &[])), "empty");
+    assert_eq!(text(&PgTypeInfo::INT4_RANGE, &range(0x01, &[])), "empty");
     assert_eq!(
-        text(PgTypeInfo::INT4_RANGE, &range(0x08, &[&int4(5)])),
+        text(&PgTypeInfo::INT4_RANGE, &range(0x08, &[&int4(5)])),
         "(,5)"
     );
-    assert_eq!(text(PgTypeInfo::INT8_RANGE, &range(0x18, &[])), "(,)");
+    assert_eq!(text(&PgTypeInfo::INT8_RANGE, &range(0x18, &[])), "(,)");
     assert_eq!(
         text(
-            PgTypeInfo::NUM_RANGE,
+            &PgTypeInfo::NUM_RANGE,
             &range(
                 0x06,
                 &[&numeric(2, 0, 0, 1, &[1, 5000]), &numeric(1, 0, 0, 0, &[2])]
@@ -257,7 +260,7 @@ fn ranges_read_as_postgres_prints_them() {
     );
     assert_eq!(
         text(
-            PgTypeInfo::DATE_RANGE,
+            &PgTypeInfo::DATE_RANGE,
             &range(
                 0x02,
                 &[&NEW_YEAR_2020.to_be_bytes(), &i32::MAX.to_be_bytes()]
@@ -268,18 +271,18 @@ fn ranges_read_as_postgres_prints_them() {
     let ten = NEW_YEAR_2020_AT_TEN.to_be_bytes();
     let half_past = (NEW_YEAR_2020_AT_TEN + 1_800_500_000).to_be_bytes();
     assert_eq!(
-        text(PgTypeInfo::TS_RANGE, &range(0x02, &[&ten, &half_past])),
+        text(&PgTypeInfo::TS_RANGE, &range(0x02, &[&ten, &half_past])),
         "[\"2020-01-01 10:00:00\",\"2020-01-01 10:30:00.5\")"
     );
     assert_eq!(
-        text(PgTypeInfo::TSTZ_RANGE, &range(0x10 | 0x02, &[&ten])),
+        text(&PgTypeInfo::TSTZ_RANGE, &range(0x10 | 0x02, &[&ten])),
         "[\"2020-01-01 10:00:00+00\",)"
     );
     // A date before year 1 is ` BC`, after the zone.
     let one_bc = (-730_485_i64 * 86_400_000_000).to_be_bytes();
     assert_eq!(
         text(
-            PgTypeInfo::TSTZ_RANGE,
+            &PgTypeInfo::TSTZ_RANGE,
             &range(0x02 | 0x04, &[&one_bc, &one_bc])
         ),
         "[\"0001-01-01 00:00:00+00 BC\",\"0001-01-01 00:00:00+00 BC\"]"
@@ -471,7 +474,7 @@ fn oids_are_integers_and_unknown_literals_text() {
         binary(PgTypeInfo::OID, &u32::MAX.to_be_bytes()),
         Some(V::Integer(u32::MAX.into()))
     );
-    assert_eq!(text(PgTypeInfo::UNKNOWN, b"a\x01"), "a\x01");
+    assert_eq!(text(&PgTypeInfo::UNKNOWN, b"a\x01"), "a\x01");
 }
 
 #[test]

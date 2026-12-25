@@ -7,6 +7,26 @@ adhere to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Each crate
 (`tideorm-driver`, `tideorm-driver-core`, `-postgres`, `-mysql` and `-sqlite`) carries its own
 version, so a heading names the crates that release published.
 
+## 2026-12-25: tideorm-driver 0.3.0, core 0.3.0, postgres 0.3.0, mysql 0.3.0, sqlite 0.3.0
+
+Every driver crate moves to 0.3.0: the core drops its async-std runtime, and the backends and
+tideorm-driver require the new core.
+
+### Removed
+
+- The async-std runtime: `tideorm-driver`'s `runtime-async-std` feature and the core's
+  `_rt-async-std` and `_rt-async-io` are gone, with their `async-std`, `async-io`,
+  `futures-intrusive` (in the core) and `cfg-if` dependencies. Tokio (`runtime-tokio`) is the one
+  runtime.
+
+### Fixed
+
+- With `accept_invalid_hostnames`, the certificate verifier takes the driver's own *ring* provider,
+  as the rest of its TLS setup does, instead of the process-wide default one, and the build has no
+  rustls 0.23.48+ deprecation warnings.
+- A PostgreSQL or MySQL URL with an IPv6 host (`postgres://user@[::1]:5432/db`) connects: the
+  host keeps no brackets, which the system resolver on Linux and a TLS server name refused.
+
 ## 2026-11-26: tideorm-driver 0.2.1, core 0.2.2, postgres 0.2.2, mysql 0.2.1, sqlite 0.2.2
 
 tideorm-driver, tideorm-driver-core, tideorm-driver-postgres, tideorm-driver-mysql and

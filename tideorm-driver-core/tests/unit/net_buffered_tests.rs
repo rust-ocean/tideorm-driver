@@ -130,7 +130,7 @@ fn a_forged_length_reserves_little_ahead_of_the_bytes_that_arrive() {
 
 /// A socket that hands out at most `chunk` bytes per read: into the spare capacity it is
 /// given, as Tokio's sockets do, or, `zeroing`, into the whole buffer `init_mut` gives, as
-/// async-io's do.
+/// the rustls socket does.
 struct Trickle {
     input: Vec<u8>,
     chunk: usize,

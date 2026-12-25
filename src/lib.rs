@@ -2,7 +2,7 @@
 //! and the conversion of Rust values to and from each database's types.
 //!
 //! Each database is a feature (`postgres`, `mysql`, `sqlite`) backed by its own
-//! crate; `runtime-tokio` or `runtime-async-std` selects the async runtime and
+//! crate; `runtime-tokio` runs them on Tokio, the one supported runtime, and
 //! `tls-rustls` enables TLS connections.
 
 pub use driver_core::acquire::Acquire;

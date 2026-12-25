@@ -6,7 +6,6 @@ use std::task::{ready, Context, Poll};
 
 pub use buffered::{BufferedSocket, WriteBuffer};
 use bytes::BufMut;
-use cfg_if::cfg_if;
 #[doc(hidden)]
 pub use scripted::ScriptedSocket;
 
@@ -196,60 +195,7 @@ pub async fn connect_tcp<Ws: WithSocket>(
             .await);
     }
 
-    cfg_if! {
-        if #[cfg(feature = "_rt-async-io")] {
-            Ok(with_socket.with_socket(connect_tcp_async_io(host, port).await?).await)
-        } else {
-            crate::rt::missing_rt((host, port, with_socket))
-        }
-    }
-}
-
-/// Open a TCP socket to `host` and `port`.
-///
-/// If `host` is a hostname, attempt to connect to each address it resolves to.
-///
-/// This implements the same behavior as [`tokio::net::TcpStream::connect()`].
-#[cfg(feature = "_rt-async-io")]
-async fn connect_tcp_async_io(host: &str, port: u16) -> crate::Result<impl Socket> {
-    use async_io::Async;
-    use std::net::{IpAddr, TcpStream, ToSocketAddrs};
-
-    // IPv6 addresses in URLs will be wrapped in brackets and the `url` crate doesn't trim those.
-    let host = host.trim_matches(&['[', ']'][..]);
-
-    if let Ok(addr) = host.parse::<IpAddr>() {
-        return Ok(Async::<TcpStream>::connect((addr, port)).await?);
-    }
-
-    let host = host.to_string();
-
-    let addresses = crate::rt::spawn_blocking(move || {
-        let addr = (host.as_str(), port);
-        ToSocketAddrs::to_socket_addrs(&addr)
-    })
-    .await?;
-
-    let mut last_err = None;
-
-    // Loop through all the Socket Addresses that the hostname resolves to
-    for socket_addr in addresses {
-        match Async::<TcpStream>::connect(socket_addr).await {
-            Ok(stream) => return Ok(stream),
-            Err(e) => last_err = Some(e),
-        }
-    }
-
-    // If we reach this point, it means we failed to connect to any of the addresses.
-    // Return the last error we encountered, or a custom error if the hostname didn't resolve to any address.
-    Err(last_err
-        .unwrap_or_else(|| {
-            io::Error::new(
-                io::ErrorKind::AddrNotAvailable,
-                "Hostname did not resolve to any addresses",
-            )
-        })
-        .into())
+    crate::rt::missing_rt((host, port, with_socket))
 }
 
 /// Connect a Unix Domain Socket at the given path.
@@ -270,18 +216,7 @@ pub async fn connect_uds<P: AsRef<Path>, Ws: WithSocket>(
             return Ok(with_socket.with_socket(stream).await);
         }
 
-        cfg_if! {
-            if #[cfg(feature = "_rt-async-io")] {
-                use async_io::Async;
-                use std::os::unix::net::UnixStream;
-
-                let stream = Async::<UnixStream>::connect(path).await?;
-
-                Ok(with_socket.with_socket(stream).await)
-            } else {
-                crate::rt::missing_rt((path, with_socket))
-            }
-        }
+        crate::rt::missing_rt((path, with_socket))
     }
 
     #[cfg(not(unix))]

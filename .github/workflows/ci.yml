@@ -64,14 +64,8 @@ jobs:
       - name: Run clippy on Tokio
         run: cargo clippy --locked --workspace --all-targets --features "$DRIVER_FEATURES,tideorm-driver/runtime-tokio" -- -D warnings
 
-      - name: Run clippy on async-std
-        run: cargo clippy --locked --workspace --all-targets --features "$DRIVER_FEATURES,tideorm-driver/runtime-async-std" -- -D warnings
-
       - name: Test the drivers on Tokio
         run: cargo test --locked --workspace --lib --features "$DRIVER_FEATURES,tideorm-driver/runtime-tokio"
-
-      - name: Test the drivers on async-std
-        run: cargo test --locked --workspace --lib --features "$DRIVER_FEATURES,tideorm-driver/runtime-async-std"
 
       - name: Run the drivers' doc tests
         run: cargo test --locked --workspace --doc --features "$DRIVER_FEATURES,tideorm-driver/runtime-tokio"

@@ -503,7 +503,6 @@ fn spawn_maintenance_tasks<DB: Database>(pool: &Arc<PoolInner<DB>>) {
                     drop(pool);
 
                     if let Some(duration) = next_run.checked_duration_since(Instant::now()) {
-                        // `async-std` doesn't have a `sleep_until()`
                         crate::rt::sleep(duration).await;
                     } else {
                         // `next_run` is in the past, just yield.

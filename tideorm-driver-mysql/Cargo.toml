@@ -1,6 +1,6 @@
 [package]
 name = "tideorm-driver-mysql"
-version = "0.2.1"
+version = "0.3.0"
 edition = "2021"
 rust-version = "1.94"
 description = "MySQL and MariaDB driver for TideORM"
@@ -15,7 +15,7 @@ name = "driver_mysql"
 path = "src/lib.rs"
 
 [dependencies]
-tideorm-driver-core = { version = "0.2.2", path = "../tideorm-driver-core" }
+tideorm-driver-core = { version = "0.3.0", path = "../tideorm-driver-core" }
 bitflags = { version = "2.4", default-features = false }
 byteorder = { version = "1.4.3", default-features = false, features = ["std"] }
 bytes = "1.2.0"

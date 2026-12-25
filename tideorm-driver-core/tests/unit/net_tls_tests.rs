@@ -35,6 +35,8 @@ fn handshake_with(
 ) -> Result<(), Error> {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let port = listener.local_addr().unwrap().port();
+    // The provider the client uses (`tls_rustls::handshake`).
+    #[allow(deprecated)]
     let config = rustls::ServerConfig::builder_with_provider(Arc::new(
         rustls::crypto::ring::default_provider(),
     ))

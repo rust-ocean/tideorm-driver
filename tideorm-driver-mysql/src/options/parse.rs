@@ -12,7 +12,9 @@ impl MySqlConnectOptions {
         let mut options = Self::new();
 
         if let Some(host) = url.host_str() {
-            options = options.host(host);
+            // `url` keeps an IPv6 host's brackets, which neither the resolver
+            // nor a TLS server name accepts.
+            options = options.host(host.trim_matches(['[', ']']));
         }
 
         if let Some(port) = url.port() {

@@ -215,9 +215,7 @@ impl<C: DerefMut<Target = PgConnection>> PgCopyIn<C> {
     /// ### Note: Completion Step Required
     /// You must still call either [Self::finish] or [Self::abort] to complete the process.
     ///
-    /// ### Note: Runtime Features
-    /// This method uses the `AsyncRead` trait which is re-exported from either Tokio or `async-std`
-    /// depending on which runtime feature is used; with both enabled, Tokio's.
+    /// `source` is a Tokio `AsyncRead`.
     pub async fn read_from(&mut self, mut source: impl AsyncRead + Unpin) -> Result<&mut Self> {
         let conn: &mut PgConnection = self.conn.as_deref_mut().expect("copy_from: conn taken");
         loop {

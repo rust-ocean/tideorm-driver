@@ -1,6 +1,6 @@
 [package]
 name = "tideorm-driver-core"
-version = "0.2.2"
+version = "0.3.0"
 edition = "2021"
 rust-version = "1.94"
 description = "Connection, pool and type foundations of TideORM's database drivers"
@@ -19,27 +19,21 @@ name = "driver_core"
 path = "src/lib.rs"
 
 [features]
-# Runtimes and TLS: the front crate's `runtime-*` and `tls-rustls` features
-# select them.
-_rt-async-io = ["async-io"]
-_rt-async-std = ["async-std", "_rt-async-io", "futures-intrusive"]
+# The runtime and TLS: the front crate's `runtime-tokio` and `tls-rustls`
+# features select them.
 _rt-tokio = ["tokio"]
 _tls-rustls = ["rustls", "rustls/ring", "webpki-roots"]
 
 [dependencies]
-async-io = { version = "2.4.1", optional = true }
-async-std = { version = "1.13", optional = true }
 tokio = { version = "1.25.0", default-features = false, features = ["time", "net", "sync", "fs", "io-util", "rt"], optional = true }
 rustls = { version = "0.23.24", default-features = false, features = ["std", "tls12"], optional = true }
 webpki-roots = { version = "1", optional = true }
 
 bytes = "1.10"
-cfg-if = "1.0.0"
 chrono = { version = "0.4.34", default-features = false, features = ["std", "clock"] }
 either = "1.6.1"
 event-listener = "5.2.0"
 futures-core = { version = "0.3.32", default-features = false }
-futures-intrusive = { version = "0.5.0", optional = true }
 futures-util = { version = "0.3.32", default-features = false, features = ["alloc", "sink", "io"] }
 hashbrown = "0.17.1"
 hashlink = "0.12.2"

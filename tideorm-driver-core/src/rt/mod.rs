@@ -4,11 +4,6 @@ use std::pin::Pin;
 use std::task::{Context, Poll};
 use std::time::Duration;
 
-use cfg_if::cfg_if;
-
-#[cfg(feature = "_rt-async-io")]
-pub mod rt_async_io;
-
 #[cfg(feature = "_rt-tokio")]
 pub mod rt_tokio;
 
@@ -17,9 +12,6 @@ pub mod rt_tokio;
 pub struct TimeoutError;
 
 pub enum JoinHandle<T> {
-    #[cfg(feature = "_rt-async-std")]
-    AsyncStd(async_std::task::JoinHandle<T>),
-
     #[cfg(feature = "_rt-tokio")]
     Tokio(tokio::task::JoinHandle<T>),
 
@@ -38,13 +30,7 @@ pub async fn timeout<F: Future>(duration: Duration, f: F) -> Result<F::Output, T
             .map_err(|_| TimeoutError);
     }
 
-    cfg_if! {
-        if #[cfg(feature = "_rt-async-io")] {
-            rt_async_io::timeout(duration, f).await
-        } else {
-            missing_rt((duration, f))
-        }
-    }
+    missing_rt((duration, f))
 }
 
 pub async fn sleep(duration: Duration) {
@@ -53,13 +39,7 @@ pub async fn sleep(duration: Duration) {
         return tokio::time::sleep(duration).await;
     }
 
-    cfg_if! {
-        if #[cfg(feature = "_rt-async-io")] {
-            rt_async_io::sleep(duration).await
-        } else {
-            missing_rt(duration)
-        }
-    }
+    missing_rt(duration)
 }
 
 #[track_caller]
@@ -73,13 +53,7 @@ where
         return JoinHandle::Tokio(handle.spawn(fut));
     }
 
-    cfg_if! {
-        if #[cfg(feature = "_rt-async-std")] {
-            JoinHandle::AsyncStd(async_std::task::spawn(fut))
-        } else {
-            missing_rt(fut)
-        }
-    }
+    missing_rt(fut)
 }
 
 #[track_caller]
@@ -93,13 +67,7 @@ where
         return JoinHandle::Tokio(handle.spawn_blocking(f));
     }
 
-    cfg_if! {
-        if #[cfg(feature = "_rt-async-std")] {
-            JoinHandle::AsyncStd(async_std::task::spawn_blocking(f))
-        } else {
-            missing_rt(f)
-        }
-    }
+    missing_rt(f)
 }
 
 pub async fn yield_now() {
@@ -131,19 +99,15 @@ pub async fn yield_now() {
 
 #[track_caller]
 pub fn test_block_on<F: Future>(f: F) -> F::Output {
-    cfg_if! {
-        if #[cfg(feature = "_rt-async-io")] {
-            async_io::block_on(f)
-        } else if #[cfg(feature = "_rt-tokio")] {
-            tokio::runtime::Builder::new_current_thread()
-                .enable_all()
-                .build()
-                .expect("failed to start Tokio runtime")
-                .block_on(f)
-        } else {
-            missing_rt(f)
-        }
-    }
+    #[cfg(feature = "_rt-tokio")]
+    return tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .expect("failed to start Tokio runtime")
+        .block_on(f);
+
+    #[cfg(not(feature = "_rt-tokio"))]
+    missing_rt(f)
 }
 
 #[track_caller]
@@ -152,7 +116,7 @@ pub const fn missing_rt<T>(_unused: T) -> ! {
         panic!("this functionality requires a Tokio context")
     }
 
-    panic!("one of the `runtime` features of the driver must be enabled")
+    panic!("the driver's `runtime-tokio` feature must be enabled")
 }
 
 impl<T: Send + 'static> Future for JoinHandle<T> {
@@ -161,9 +125,6 @@ impl<T: Send + 'static> Future for JoinHandle<T> {
     #[track_caller]
     fn poll(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Self::Output> {
         match &mut *self {
-            #[cfg(feature = "_rt-async-std")]
-            Self::AsyncStd(handle) => Pin::new(handle).poll(cx),
-
             #[cfg(feature = "_rt-tokio")]
             Self::Tokio(handle) => Pin::new(handle)
                 .poll(cx)

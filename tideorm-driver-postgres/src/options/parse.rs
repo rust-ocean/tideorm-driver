@@ -14,7 +14,9 @@ impl PgConnectOptions {
             let host_decoded = percent_decode_str(host);
             options = match host_decoded.clone().next() {
                 Some(b'/') => options.socket(&*host_decoded.decode_utf8().map_err(Error::config)?),
-                _ => options.host(host),
+                // `url` keeps an IPv6 host's brackets, which neither the resolver
+                // nor a TLS server name accepts.
+                _ => options.host(host.trim_matches(['[', ']'])),
             }
         }
 

@@ -109,3 +109,11 @@ fn it_parses_options_correctly() {
         opts.options
     );
 }
+
+#[test]
+fn an_ipv6_host_loses_its_url_brackets() {
+    let opts = PgConnectOptions::from_str("postgres://user@[::1]:5433/db").unwrap();
+
+    assert_eq!("::1", &opts.host);
+    assert_eq!(5433, opts.port);
+}

@@ -70,3 +70,11 @@ fn debug_leaves_the_password_and_client_key_out() {
     assert!(!shown.contains("s3cret-pw"), "{shown}");
     assert!(!shown.contains("80, 82, 73"), "the key's bytes: {shown}");
 }
+
+#[test]
+fn an_ipv6_host_loses_its_url_brackets() {
+    let options = parse("mysql://user@[::1]:3307/db");
+
+    assert_eq!(options.host, "::1");
+    assert_eq!(options.port, 3307);
+}

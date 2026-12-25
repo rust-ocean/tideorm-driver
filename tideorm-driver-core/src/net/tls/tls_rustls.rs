@@ -91,6 +91,9 @@ pub async fn handshake<S>(socket: S, tls_config: TlsConfig<'_>) -> Result<Rustls
 where
     S: Socket,
 {
+    // shortcut: ring has no post-quantum key exchange, which rustls 0.23.48 deprecates it for;
+    // aws-lc-rs has one but needs a C/CMake build. Switch when ring gains one or that build is fine.
+    #[allow(deprecated)]
     let provider = Arc::new(rustls::crypto::ring::default_provider());
 
     // Unwrapping is safe here because we use a default provider.
@@ -121,9 +124,10 @@ where
         let cert_store = trusted_roots(&tls_config).await?;
 
         if tls_config.accept_invalid_hostnames {
-            let verifier = WebPkiServerVerifier::builder(Arc::new(cert_store))
-                .build()
-                .map_err(|err| Error::Tls(err.into()))?;
+            let verifier =
+                WebPkiServerVerifier::builder_with_provider(Arc::new(cert_store), provider.clone())
+                    .build()
+                    .map_err(|err| Error::Tls(err.into()))?;
 
             config
                 .dangerous()

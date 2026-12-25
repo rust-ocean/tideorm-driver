@@ -6,7 +6,7 @@ use std::{cmp, io};
 
 use crate::io::{AsyncRead, AsyncReadExt, ProtocolDecode, ProtocolEncode};
 
-// Tokio, async-std, and std all use this as the default capacity for their buffered I/O.
+// Tokio and std both use this as the default capacity for their buffered I/O.
 const DEFAULT_BUF_SIZE: usize = 8192;
 
 /// The most a read reserves ahead of the bytes that arrived: a message length comes from the
@@ -332,9 +332,6 @@ impl ReadBuffer {
             // If `self.read` still contains data on the next call to `advance` then this might
             // force a memcpy as they'll no longer be pointing to the same allocation,
             // but that's kind of unavoidable.
-            //
-            // The `async-std` impl of `Socket` will also need to re-zero the buffer,
-            // but that's also kind of unavoidable.
             //
             // We should be warning the user not to call this often.
             self.available = BytesMut::with_capacity(DEFAULT_BUF_SIZE);

@@ -4,7 +4,7 @@
 
 The database drivers TideORM's engine runs on, re-exported as
 `tideorm::orm::driver`. A workspace of the front crate `tideorm-driver`
-(lib `driver`, a feature per backend and runtime) and the crates behind it:
+(lib `driver`, a feature per backend, plus `runtime-tokio` and `tls-rustls`) and the crates behind it:
 
 | Crate | Lib | What it holds |
 | --- | --- | --- |
@@ -20,7 +20,6 @@ Unit and doc tests need no server:
 ```bash
 FEATURES=tideorm-driver/postgres,tideorm-driver/mysql,tideorm-driver/sqlite,tideorm-driver/tls-rustls
 cargo +1.99.0 test --workspace --lib --features "$FEATURES,tideorm-driver/runtime-tokio"
-cargo +1.99.0 test --workspace --lib --features "$FEATURES,tideorm-driver/runtime-async-std"
 cargo +1.99.0 test --workspace --doc --features "$FEATURES,tideorm-driver/runtime-tokio"
 ```
 

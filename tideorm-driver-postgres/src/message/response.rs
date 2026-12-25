@@ -29,10 +29,10 @@ impl PgSeverity {
     }
 }
 
-impl TryFrom<&str> for PgSeverity {
-    type Error = Error;
+impl std::str::FromStr for PgSeverity {
+    type Err = Error;
 
-    fn try_from(s: &str) -> Result<PgSeverity, Error> {
+    fn from_str(s: &str) -> Result<PgSeverity, Error> {
         let result = match s {
             "PANIC" => PgSeverity::Panic,
             "FATAL" => PgSeverity::Fatal,
@@ -140,7 +140,7 @@ impl ProtocolDecode<'_> for Notice {
                         // If the error string is not UTF-8, we have no hope of interpreting it,
                         // localized or not. The `V` field would likely fail to parse as well.
                         .map_err(|_| notice_protocol_err())?
-                        .try_into()
+                        .parse()
                         // If we couldn't parse the severity here, it might just be localized.
                         .ok();
                 }
@@ -151,7 +151,7 @@ impl ProtocolDecode<'_> for Notice {
                     severity_v = Some(
                         from_utf8(&buf[v])
                             .map_err(|_| notice_protocol_err())?
-                            .try_into()?,
+                            .parse()?,
                     );
                 }
 

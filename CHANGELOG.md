@@ -19,6 +19,11 @@ tideorm-driver require the new core.
   `futures-intrusive` (in the core) and `cfg-if` dependencies. Tokio (`runtime-tokio`) is the one
   runtime.
 
+### Changed
+
+- tideorm-driver-postgres: `PgSeverity` parses with `str::parse` (`FromStr`) instead of
+  `TryFrom<&str>`, as clippy 1.101 asks.
+
 ### Fixed
 
 - With `accept_invalid_hostnames`, the certificate verifier takes the driver's own *ring* provider,

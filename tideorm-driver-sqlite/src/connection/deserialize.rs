@@ -30,7 +30,7 @@ impl SqliteConnection {
     ///
     /// [`sqlite3_serialize()`]: https://sqlite.org/c3ref/serialize.html
     pub async fn serialize(&mut self, schema: Option<&str>) -> Result<SqliteOwnedBuf, Error> {
-        let schema = schema.map(SchemaName::try_from).transpose()?;
+        let schema = schema.map(str::parse::<SchemaName>).transpose()?;
 
         self.worker.serialize(schema).await
     }
@@ -65,7 +65,7 @@ impl SqliteConnection {
         data: SqliteOwnedBuf,
         read_only: bool,
     ) -> Result<(), Error> {
-        let schema = schema.map(SchemaName::try_from).transpose()?;
+        let schema = schema.map(str::parse::<SchemaName>).transpose()?;
 
         // A version byte of 2 marks WAL: https://www.sqlite.org/fileformat2.html#file_format_version_numbers
         if data
@@ -290,10 +290,10 @@ impl AsMut<[u8]> for SqliteOwnedBuf {
 #[derive(Debug)]
 pub(crate) struct SchemaName(CString);
 
-impl<'a> TryFrom<&'a str> for SchemaName {
-    type Error = Error;
+impl std::str::FromStr for SchemaName {
+    type Err = Error;
 
-    fn try_from(name: &'a str) -> Result<Self, Self::Error> {
+    fn from_str(name: &str) -> Result<Self, Self::Err> {
         CString::new(name).map(SchemaName).map_err(|e| {
             Error::InvalidArgument(format!(
                 "schema name {name:?} contains a zero byte at index {}",

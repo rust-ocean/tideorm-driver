@@ -14,6 +14,8 @@ use super::PgConnectionInner;
 
 impl PgConnection {
     pub(crate) async fn establish(options: &PgConnectOptions) -> Result<Self, Error> {
+        options.check_environment()?;
+
         // Upgrade to TLS if we were asked to and the server supports it
         let mut stream = PgStream::connect(options).await?;
 
@@ -125,6 +127,7 @@ impl PgConnection {
             inner: Box::new(PgConnectionInner {
                 stream,
                 transaction_depth: 0,
+                unlocks: Vec::new(),
                 pending_ready_for_query_count: 0,
                 next_statement_id: StatementId::NAMED_START,
                 cache_statement: StatementCache::new(options.statement_cache_capacity),

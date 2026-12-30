@@ -24,6 +24,9 @@ pub struct ExecuteIter<'a> {
     /// Whether the current statement has not stepped yet since it was bound: only that
     /// step can re-prepare it.
     first_step: bool,
+
+    /// `sqlite3_total_changes` as the current statement was bound.
+    total_changes: i32,
 }
 
 pub(crate) fn iter<'a>(
@@ -46,6 +49,7 @@ pub(crate) fn iter<'a>(
         highest_used: 0,
         goto_next: true,
         first_step: false,
+        total_changes: 0,
     })
 }
 
@@ -102,6 +106,7 @@ impl ExecuteIter<'_> {
 
             self.goto_next = false;
             self.first_step = true;
+            self.total_changes = self.handle.total_changes();
 
             // sanity check: ensure the VM is reset and the bindings are cleared
             if let Err(e) = statement.handle.reset() {
@@ -144,7 +149,13 @@ impl ExecuteIter<'_> {
             Ok(false) => {
                 let last_insert_rowid = self.handle.last_insert_rowid();
 
-                let changes = statement.handle.changes();
+                // `sqlite3_changes` keeps the last write's count through a statement
+                // that writes nothing.
+                let changes = if self.handle.total_changes() == self.total_changes {
+                    0
+                } else {
+                    statement.handle.changes()
+                };
 
                 let done = SqliteQueryResult {
                     changes,
@@ -157,6 +168,15 @@ impl ExecuteIter<'_> {
             }
             Err(e) => Some(Err(e.into())),
         }
+    }
+}
+
+impl ExecuteIter<'_> {
+    /// Ends the statement before its last row, as a row limit does. SQLite commits an
+    /// autocommit `RETURNING` statement at this reset, so a failure here is the
+    /// statement's own. Not for after a failed step, whose error the reset repeats.
+    pub(crate) fn finish(&mut self) -> Result<(), Error> {
+        self.statement.reset()
     }
 }
 

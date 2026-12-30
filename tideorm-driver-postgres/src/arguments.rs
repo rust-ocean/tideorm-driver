@@ -92,10 +92,10 @@ impl PgArguments {
         } = &mut self.buffer;
 
         for patch in patches.iter() {
-            (patch.callback)(
-                &mut buffer[patch.buf_offset..],
-                &parameters[patch.arg_index],
-            );
+            // a value past the statement's parameters is left to the server to refuse
+            if let Some(parameter) = parameters.get(patch.arg_index) {
+                (patch.callback)(&mut buffer[patch.buf_offset..], parameter);
+            }
         }
 
         let oids = conn.resolve_types(hole_types).await?;

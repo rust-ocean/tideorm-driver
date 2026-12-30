@@ -7,6 +7,57 @@ adhere to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Each crate
 (`tideorm-driver`, `tideorm-driver-core`, `-postgres`, `-mysql` and `-sqlite`) carries its own
 version, so a heading names the crates that release published.
 
+## 2026-12-30: tideorm-driver 0.4.0, core 0.4.0, postgres 0.4.0, mysql 0.4.0, sqlite 0.4.0
+
+### Added
+
+- tideorm-driver-core: PostgreSQL and MySQL connections turn on TCP keepalive and `TCP_NODELAY`,
+  so a server that vanished behind a silent network is noticed.
+
+### Changed
+
+- tideorm-driver-sqlite: a `DateTime<Tz>` is written and compared as its UTC time. SQLite compares
+  timestamps as text, so one written with another offset sorted and matched wrongly. Rows already
+  stored with another offset keep their text and still read back as the same moment.
+- tideorm-driver-postgres, tideorm-driver-mysql: a `PGSSLMODE` or `PGPORT` that cannot be read, and
+  an unknown `ssl*`/`tls*` parameter in a MySQL URL, fail the connection instead of being ignored.
+  MySQL URL parameters are accepted with `_` or `-`, and any other unknown one is logged.
+
+### Fixed
+
+- tideorm-driver-core, tideorm-driver-postgres: a nested `begin` that fails or is cancelled no
+  longer rolls back the transaction around it.
+- tideorm-driver-core: closing a pool no longer races a connection being returned or opened, and
+  the ping at checkout is held to the acquire timeout.
+- tideorm-driver-postgres: `COPY .. FROM STDIN` run as a plain statement is an error instead of a
+  hang, and `PgCopyIn::read_from` can be called more than once.
+- tideorm-driver-postgres: a connection recovers after `DEALLOCATE ALL`, and after a type it had
+  cached was dropped and created again.
+- tideorm-driver-postgres: an advisory lock dropped inside a failed transaction is released once
+  that transaction is rolled back.
+- tideorm-driver-postgres: a `PgListener` whose `recv` is cancelled while it reconnects keeps its
+  subscriptions.
+- tideorm-driver-postgres: an `lquery` with alternatives is sent with `|`, longer and hyphenated
+  `ltree` labels are accepted, ranges written as quoted text decode, and an empty range is an error
+  instead of an unbounded one.
+- tideorm-driver-postgres: `sslmode` is ignored on a Unix socket, closing a TLS connection no longer
+  waits for the server, a malformed `.pgpass` line is no longer written to the log, an extra
+  argument after a `Json` one no longer panics, and a two-dimensional text array is refused.
+- tideorm-driver-postgres, tideorm-driver-sqlite: a `RESTRICT` violation (PostgreSQL 18, SQLite) is
+  a foreign-key violation.
+- tideorm-driver-mysql: the password is not sent in clear text because the server's greeting asks
+  for it; that takes the cleartext plugin being enabled, as it already did later in the handshake.
+- tideorm-driver-mysql: MariaDB's error 1020 (record changed since last read) is a serialization
+  failure, so it can be retried, and ends the transaction the server rolled back with it: the
+  statements after it committed one by one.
+- tideorm-driver-mysql: dropping a stream after its last result no longer hangs the connection.
+- tideorm-driver-sqlite: a single-row `INSERT .. RETURNING` whose commit fails returns that error;
+  it reported the row as written.
+- tideorm-driver-sqlite: SQL containing a NUL is an error, where it hung or dropped the text after
+  it; `rows_affected` is 0 for a statement that writes nothing; a `?` after `?NNN` is numbered as
+  SQLite numbers it; and a very long busy timeout no longer overflows.
+- tideorm-driver-sqlite: a row can be decoded from two threads at once.
+
 ## 2026-12-25: tideorm-driver 0.3.0, core 0.3.0, postgres 0.3.0, mysql 0.3.0, sqlite 0.3.0
 
 Every driver crate moves to 0.3.0: the core drops its async-std runtime, and the backends and

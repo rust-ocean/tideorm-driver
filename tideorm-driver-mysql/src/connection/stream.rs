@@ -22,8 +22,9 @@ pub struct MySqlStream<S = Box<dyn Socket>> {
     pub(crate) waiting: VecDeque<Waiting>,
     pub(crate) is_tls: bool,
     pub(crate) status_flags: Status,
-    /// Set by a deadlock, which rolls the whole transaction back, savepoints
-    /// and all; cleared as the next transaction begins.
+    /// Set by a deadlock or MariaDB's changed-record error, which roll the
+    /// whole transaction back, savepoints and all; cleared as the next
+    /// transaction begins.
     pub(crate) deadlocked: bool,
 }
 
@@ -241,7 +242,7 @@ impl<S: Socket> MySqlStream<S> {
             // instead of letting this packet be looked at everywhere, we check here
             // and emit a proper Error
             let error = ErrPacket::decode_with(payload, self.capabilities)?;
-            self.deadlocked |= error.error_code == crate::error::error_codes::ER_LOCK_DEADLOCK;
+            self.deadlocked |= rolls_back_transaction(error.error_code);
             return Err(MySqlDatabaseError(error).into());
         }
 
@@ -288,6 +289,13 @@ impl<S: Socket> MySqlStream<S> {
             deadlocked: self.deadlocked,
         }
     }
+}
+
+/// Whether the server rolled the whole transaction back with this error.
+fn rolls_back_transaction(error_code: u16) -> bool {
+    use crate::error::error_codes::{ER_CHECKREAD, ER_LOCK_DEADLOCK};
+
+    matches!(error_code, ER_CHECKREAD | ER_LOCK_DEADLOCK)
 }
 
 /// Whether `packet` ends a result set: an EOF packet, or the OK packet that

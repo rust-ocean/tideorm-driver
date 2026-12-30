@@ -1,8 +1,8 @@
 use std::borrow::Cow;
-use std::cell::OnceCell;
 use std::ptr::NonNull;
 use std::slice;
 use std::str;
+use std::sync::{Mutex, MutexGuard, OnceLock, PoisonError};
 
 use driver_core::type_info::TypeInfo;
 pub(crate) use driver_core::value::{Value, ValueRef};
@@ -214,9 +214,11 @@ impl<'r> ValueRef<'r> for SqliteValueRef<'r> {
 pub(crate) struct ValueHandle {
     value: NonNull<sqlite3_value>,
     column_type: Option<SqliteTypeInfo>,
-    // Note: `std::cell` version
-    borrowed_blob: OnceCell<Blob>,
+    borrowed_blob: OnceLock<Blob>,
     free_on_drop: bool,
+    /// Held around every `sqlite3_value_*` call: a `SqliteRow` is `Sync`, and these
+    /// calls can convert the value in place.
+    lock: Mutex<()>,
 }
 
 struct Blob {
@@ -235,6 +237,10 @@ unsafe impl Send for ValueHandle {}
 // which means method calls aren't thread-safe without mutual exclusion.
 
 impl ValueHandle {
+    fn lock(&self) -> MutexGuard<'_, ()> {
+        self.lock.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
     /// # Safety
     /// The `sqlite3_value` must be valid and SQLite must not free it. It will be freed on drop.
     unsafe fn try_dup_of(
@@ -248,17 +254,20 @@ impl ValueHandle {
         Ok(Self {
             value,
             column_type,
-            borrowed_blob: OnceCell::new(),
+            borrowed_blob: OnceLock::new(),
             free_on_drop: true,
+            lock: Mutex::new(()),
         })
     }
 
     fn try_dup(&self) -> Result<Self, SqliteError> {
+        let _lock = self.lock();
         // SAFETY: `value` is initialized
         unsafe { Self::try_dup_of(self.value.as_ptr(), self.column_type.clone()) }
     }
 
     fn value_type_info(&self) -> SqliteTypeInfo {
+        let _lock = self.lock();
         SqliteTypeInfo(DataType::from_code(unsafe {
             sqlite3_value_type(self.value.as_ptr())
         }))
@@ -278,6 +287,7 @@ impl ValueHandle {
         // SAFETY: we have to be certain the caller isn't still holding a borrow from `.blob_borrowed()`
         self.assert_blob_not_borrowed()?;
 
+        let _lock = self.lock();
         Ok(unsafe { sqlite3_value_int64(self.value.as_ptr()) })
     }
 
@@ -285,6 +295,7 @@ impl ValueHandle {
         // SAFETY: we have to be certain the caller isn't still holding a borrow from `.blob_borrowed()`
         self.assert_blob_not_borrowed()?;
 
+        let _lock = self.lock();
         Ok(unsafe { sqlite3_value_double(self.value.as_ptr()) })
     }
 
@@ -327,7 +338,9 @@ impl ValueHandle {
             return Some(Blob { ..*blob });
         }
 
-        // SAFETY: calling `sqlite3_value_bytes` from multiple threads at once is a data race.
+        // Only the first pair of calls can convert the value, so the pointer it returns
+        // stays valid while the value lives.
+        let _lock = self.lock();
         let len = unsafe { sqlite3_value_bytes(self.value.as_ptr()) };
 
         // This likely means UB in SQLite itself or our usage of it;

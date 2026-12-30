@@ -220,12 +220,14 @@ impl ConnectionWorker {
                             let mut rows = Vec::with_capacity(1);
                             let mut size = 1;
                             let mut rows_returned = 0;
+                            let mut limited = false;
                             for res in iter.by_ref() {
                                 let last = match &res {
                                     Err(_) => true,
                                     Ok(Either::Right(_)) => {
                                         rows_returned += 1;
-                                        limit.is_some_and(|limit| rows_returned >= limit)
+                                        limited = limit.is_some_and(|limit| rows_returned >= limit);
+                                        limited
                                     }
                                     Ok(Either::Left(_)) => false,
                                 };
@@ -240,6 +242,12 @@ impl ConnectionWorker {
                                         break;
                                     }
                                 }
+                            }
+                            // A statement stopped at the limit can still fail to commit: that
+                            // error replaces the last row.
+                            if let Some(Err(error)) = limited.then(|| iter.finish()) {
+                                rows.pop();
+                                rows.push(Err(error));
                             }
                             drop(iter);
                             update_cached_statements_size(&conn, &shared.cached_statements_size);

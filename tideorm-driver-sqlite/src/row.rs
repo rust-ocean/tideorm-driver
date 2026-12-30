@@ -21,9 +21,9 @@ pub struct SqliteRow {
 }
 
 // The values are copies (`sqlite3_value_dup`), so a row holds nothing of the statement it
-// came from and stepping that statement again cannot touch it. `Row` requires `Sync`, but
-// decoding can change a value's SQLite-side state (see `SqliteValue`), so one row's values
-// must not be decoded from two threads at the same time.
+// came from and stepping that statement again cannot touch it. `Row` requires `Sync`, and
+// decoding can change a value's SQLite-side state (see `SqliteValue`), so each value locks
+// around its SQLite calls.
 unsafe impl Send for SqliteRow {}
 unsafe impl Sync for SqliteRow {}
 

@@ -17,7 +17,7 @@ fn a_statement_takes_only_its_own_parameter_types() {
 /// A server for the extended protocol that serves one session and logs what it parses, binds and
 /// closes. A bind of the session's first statement after its first one fails as PostgreSQL
 /// fails a cached plan whose table changed its columns.
-fn changing_table_server() -> (String, std::thread::JoinHandle<Vec<String>>) {
+fn changing_table_server(code: &'static str) -> (String, std::thread::JoinHandle<Vec<String>>) {
     use crate::test_support::{read_body, send};
     use std::io::Read;
 
@@ -70,12 +70,8 @@ fn changing_table_server() -> (String, std::thread::JoinHandle<Vec<String>>) {
                         binds_of_first += 1;
                         if binds_of_first > 1 {
                             failed = true;
-                            send(
-                                &mut stream,
-                                b'E',
-                                b"SERROR\0C0A000\0Mcached plan must not change result type\0\0",
-                            )
-                            .unwrap();
+                            let refusal = format!("SERROR\0C{code}\0Mstale statement\0\0");
+                            send(&mut stream, b'E', refusal.as_bytes()).unwrap();
                             continue;
                         }
                     }
@@ -110,10 +106,24 @@ fn changing_table_server() -> (String, std::thread::JoinHandle<Vec<String>>) {
 /// the statement is then parsed again, not refused on every later run of the connection.
 #[test]
 fn a_statement_whose_plan_went_stale_is_parsed_again() {
+    refused_statement_is_parsed_again("0A000");
+}
+
+#[test]
+fn a_deallocated_statement_is_parsed_again() {
+    refused_statement_is_parsed_again("26000");
+}
+
+#[test]
+fn a_statement_naming_a_dropped_type_is_parsed_again() {
+    refused_statement_is_parsed_again("XX000");
+}
+
+fn refused_statement_is_parsed_again(code: &'static str) {
     use driver_core::connection::Connection;
     use driver_core::row::Row;
 
-    let (url, server) = changing_table_server();
+    let (url, server) = changing_table_server(code);
     driver_core::rt::test_block_on(async {
         let mut connection = PgConnection::connect(&url).await.unwrap();
         let read = || driver_core::query::query("SELECT a FROM t");
@@ -121,7 +131,7 @@ fn a_statement_whose_plan_went_stale_is_parsed_again() {
         assert_eq!(row.get::<i32, _>(0), 7);
 
         let error = read().fetch_one(&mut connection).await.unwrap_err();
-        assert!(is_stale_plan(&error), "{error:?}");
+        assert!(is_stale_statement(&error), "{error:?}");
 
         for _ in 0..2 {
             let row = read().fetch_one(&mut connection).await.unwrap();

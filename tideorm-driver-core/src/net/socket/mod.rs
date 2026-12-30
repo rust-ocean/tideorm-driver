@@ -190,12 +190,38 @@ pub async fn connect_tcp<Ws: WithSocket>(
 ) -> crate::Result<Ws::Output> {
     #[cfg(feature = "_rt-tokio")]
     if crate::rt::rt_tokio::available() {
-        return Ok(with_socket
-            .with_socket(tokio::net::TcpStream::connect((host, port)).await?)
-            .await);
+        return Ok(with_socket.with_socket(tcp_stream(host, port).await?).await);
     }
 
     crate::rt::missing_rt((host, port, with_socket))
+}
+
+/// Connects to the first address of `host` that answers, with keepalive and `TCP_NODELAY` on,
+/// as libpq does.
+#[cfg(feature = "_rt-tokio")]
+async fn tcp_stream(host: &str, port: u16) -> io::Result<tokio::net::TcpStream> {
+    let mut failed = None;
+    for address in tokio::net::lookup_host((host, port)).await? {
+        let socket = if address.is_ipv4() {
+            tokio::net::TcpSocket::new_v4()
+        } else {
+            tokio::net::TcpSocket::new_v6()
+        };
+        let connected = async {
+            let socket = socket?;
+            socket.set_keepalive(true)?;
+            let stream = socket.connect(address).await?;
+            stream.set_nodelay(true)?;
+            Ok::<_, io::Error>(stream)
+        };
+        match connected.await {
+            Ok(stream) => return Ok(stream),
+            Err(error) => failed = Some(error),
+        }
+    }
+    Err(failed.unwrap_or_else(|| {
+        io::Error::new(io::ErrorKind::InvalidInput, "host resolved to no address")
+    }))
 }
 
 /// Connect a Unix Domain Socket at the given path.
@@ -230,3 +256,7 @@ pub async fn connect_uds<P: AsRef<Path>, Ws: WithSocket>(
         .into())
     }
 }
+
+#[cfg(all(test, feature = "_rt-tokio"))]
+#[path = "../../../tests/unit/net_socket_tests.rs"]
+mod tests;

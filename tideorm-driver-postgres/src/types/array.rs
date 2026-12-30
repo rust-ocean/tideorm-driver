@@ -285,6 +285,11 @@ where
                                     quoted = true;
                                 }
 
+                                // unquoted braces only open a nested array
+                                '{' if !in_quotes => {
+                                    return Err("multi-dimensional arrays are not supported".into());
+                                }
+
                                 _ if ch == delimiter && !in_quotes => {
                                     break;
                                 }

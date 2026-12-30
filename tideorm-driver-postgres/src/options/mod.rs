@@ -11,7 +11,9 @@ use crate::executor::Executor;
 use crate::net::tls::CertificateInput;
 use crate::PgConnection;
 use driver_core::Url;
+use environment::env_setting;
 
+mod environment;
 mod getters;
 mod parse;
 mod pgpass;
@@ -34,6 +36,10 @@ pub struct PgConnectOptions {
     pub(crate) application_name: Option<String>,
     pub(crate) extra_float_digits: Option<Cow<'static, str>>,
     pub(crate) options: Option<String>,
+    // A `PGPORT` or `PGSSLMODE` that did not parse, reported on connecting unless the
+    // setting was given since.
+    pub(crate) port_error: Option<String>,
+    pub(crate) ssl_mode_error: Option<String>,
 }
 
 /// Leaves the password and the client key out: `{:?}` is how
@@ -104,10 +110,14 @@ impl PgConnectOptions {
     ///
     /// See the type-level documentation for details.
     pub fn new_without_pgpass() -> Self {
-        let port = var("PGPORT")
-            .ok()
-            .and_then(|v| v.parse().ok())
-            .unwrap_or(5432);
+        let (port, port_error) =
+            env_setting("PGPORT", var("PGPORT").ok(), "a number from 0 to 65535");
+        let port = port.unwrap_or(5432);
+        let (ssl_mode, ssl_mode_error) = env_setting(
+            "PGSSLMODE",
+            var("PGSSLMODE").ok(),
+            "disable, allow, prefer, require, verify-ca or verify-full",
+        );
 
         let host = var("PGHOSTADDR")
             .ok()
@@ -138,14 +148,13 @@ impl PgConnectOptions {
             // `-----BEGIN CERTIFICATE-----` and so will not attempt to parse
             // a PEM-encoded private key.
             ssl_client_key: var("PGSSLKEY").ok().map(CertificateInput::from),
-            ssl_mode: var("PGSSLMODE")
-                .ok()
-                .and_then(|v| v.parse().ok())
-                .unwrap_or_default(),
+            ssl_mode: ssl_mode.unwrap_or_default(),
             statement_cache_capacity: 100,
             application_name: var("PGAPPNAME").ok(),
             extra_float_digits: Some("2".into()),
             options: var("PGOPTIONS").ok(),
+            port_error,
+            ssl_mode_error,
         }
     }
 
@@ -196,6 +205,7 @@ impl PgConnectOptions {
     /// ```
     pub fn port(mut self, port: u16) -> Self {
         self.port = port;
+        self.port_error = None;
         self
     }
 
@@ -271,6 +281,7 @@ impl PgConnectOptions {
     /// ```
     pub fn ssl_mode(mut self, mode: PgSslMode) -> Self {
         self.ssl_mode = mode;
+        self.ssl_mode_error = None;
         self
     }
 

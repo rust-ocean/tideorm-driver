@@ -25,6 +25,69 @@ enum Check {
     AuthorityAndHost,
 }
 
+fn server_config(cert: &str, key: &str) -> rustls::ServerConfig {
+    // The provider the client uses (`tls_rustls::handshake`).
+    #[allow(deprecated)]
+    let provider = Arc::new(rustls::crypto::ring::default_provider());
+    rustls::ServerConfig::builder_with_provider(provider)
+        .with_safe_default_protocol_versions()
+        .unwrap()
+        .with_no_client_auth()
+        .with_single_cert(
+            certs_from_pem(cert.as_bytes()).unwrap(),
+            private_key_from_pem(key.as_bytes()).unwrap(),
+        )
+        .unwrap()
+}
+
+/// Flushing and shutting down write what is pending and wait for nothing from a silent server.
+#[test]
+fn closing_does_not_wait_for_the_server() {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let mut config = server_config(SERVER.0, SERVER.1);
+    // nothing sent after the handshake for the client to read
+    config.send_tls13_tickets = 0;
+    let (done, closed) = std::sync::mpsc::channel::<()>();
+    let server = thread::spawn(move || {
+        let (mut stream, _) = listener.accept().unwrap();
+        let mut connection = rustls::ServerConnection::new(Arc::new(config)).unwrap();
+        while connection.is_handshaking() {
+            connection.complete_io(&mut stream).unwrap();
+        }
+        // silent and open until the client is through
+        let _ = closed.recv();
+    });
+
+    crate::rt::test_block_on(async {
+        let socket = connect_tcp("127.0.0.1", port, SocketIntoBox).await.unwrap();
+        let mut tls = handshake(
+            socket,
+            TlsConfig {
+                accept_invalid_certs: true,
+                accept_invalid_hostnames: true,
+                hostname: "localhost",
+                root_cert_path: None,
+                client_cert_path: None,
+                client_key_path: None,
+            },
+        )
+        .await
+        .unwrap();
+        let limit = std::time::Duration::from_secs(5);
+        crate::rt::timeout(limit, tls.flush())
+            .await
+            .unwrap()
+            .unwrap();
+        crate::rt::timeout(limit, tls.shutdown())
+            .await
+            .unwrap()
+            .unwrap();
+    });
+    done.send(()).unwrap();
+    server.join().unwrap();
+}
+
 /// Runs one handshake with a server presenting `(cert, key)`, the client trusting `root` and
 /// naming `host`.
 fn handshake_with(
@@ -35,19 +98,7 @@ fn handshake_with(
 ) -> Result<(), Error> {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let port = listener.local_addr().unwrap().port();
-    // The provider the client uses (`tls_rustls::handshake`).
-    #[allow(deprecated)]
-    let config = rustls::ServerConfig::builder_with_provider(Arc::new(
-        rustls::crypto::ring::default_provider(),
-    ))
-    .with_safe_default_protocol_versions()
-    .unwrap()
-    .with_no_client_auth()
-    .with_single_cert(
-        certs_from_pem(cert.as_bytes()).unwrap(),
-        private_key_from_pem(key.as_bytes()).unwrap(),
-    )
-    .unwrap();
+    let config = server_config(cert, key);
     let server = thread::spawn(move || {
         let (mut stream, _) = listener.accept().unwrap();
         let mut connection = rustls::ServerConnection::new(Arc::new(config)).unwrap();

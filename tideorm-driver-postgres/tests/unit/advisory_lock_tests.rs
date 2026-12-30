@@ -64,3 +64,37 @@ fn a_cancelled_release_now_still_unlocks_once() {
         ["1:SELECT pg_advisory_unlock(42)", "1:SELECT 1"]
     );
 }
+
+#[test]
+fn an_unlock_waits_for_the_failed_transaction_to_end() {
+    let server = FakeServer::start(|sql| match sql {
+        "broken" => Answer::FailTransaction,
+        _ => Answer::Done,
+    });
+
+    test_block_on(async {
+        let lock = PgAdvisoryLock::with_key(PgAdvisoryLockKey::BigInt(42));
+        let mut conn = PgConnection::connect(&server.url).await.unwrap();
+
+        conn.execute("broken").await.unwrap_err();
+        drop(PgAdvisoryLockGuard::new(lock, &mut conn));
+        conn.execute("ROLLBACK").await.unwrap();
+        assert!(
+            !conn.is_flushed(),
+            "the pool must not take it back as it is"
+        );
+        conn.execute("SELECT 1").await.unwrap();
+        assert!(conn.is_flushed());
+        conn.close().await.unwrap();
+    });
+
+    assert_eq!(
+        server.queries(),
+        [
+            "1:broken",
+            "1:ROLLBACK",
+            "1:SELECT pg_advisory_unlock(42)",
+            "1:SELECT 1",
+        ]
+    );
+}

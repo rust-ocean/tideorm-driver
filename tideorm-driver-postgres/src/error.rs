@@ -216,7 +216,9 @@ impl DatabaseError for PgDatabaseError {
 fn kind_of(code: &str) -> ErrorKind {
     match code {
         error_codes::UNIQUE_VIOLATION => ErrorKind::UniqueViolation,
-        error_codes::FOREIGN_KEY_VIOLATION => ErrorKind::ForeignKeyViolation,
+        error_codes::FOREIGN_KEY_VIOLATION | error_codes::RESTRICT_VIOLATION => {
+            ErrorKind::ForeignKeyViolation
+        }
         error_codes::NOT_NULL_VIOLATION => ErrorKind::NotNullViolation,
         error_codes::CHECK_VIOLATION => ErrorKind::CheckViolation,
         error_codes::EXCLUSION_VIOLATION => ErrorKind::ExclusionViolation,
@@ -265,6 +267,8 @@ pub(crate) mod error_codes {
     pub const UNIQUE_VIOLATION: &str = "23505";
     /// Caused when a foreign key is violated.
     pub const FOREIGN_KEY_VIOLATION: &str = "23503";
+    /// Caused by an `ON DELETE` or `ON UPDATE RESTRICT` foreign key on PostgreSQL 18.
+    pub const RESTRICT_VIOLATION: &str = "23001";
     /// Caused when a column marked as NOT NULL received a null value.
     pub const NOT_NULL_VIOLATION: &str = "23502";
     /// Caused when a check constraint is violated.

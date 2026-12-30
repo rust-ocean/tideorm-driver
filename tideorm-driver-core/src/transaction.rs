@@ -125,14 +125,15 @@ where
         let conn = conn.into();
 
         Box::pin(async move {
+            // Not open until `begin` succeeds: a failed or cancelled begin undoes its own level,
+            // and a rollback here would end the enclosing one.
             let mut tx = Self {
                 connection: conn,
-
-                // If the call to `begin` fails or doesn't complete we want to attempt a rollback in case the transaction was started.
-                open: true,
+                open: false,
             };
 
             DB::TransactionManager::begin(&mut tx.connection, statement).await?;
+            tx.open = true;
 
             Ok(tx)
         })

@@ -78,3 +78,17 @@ fn an_ipv6_host_loses_its_url_brackets() {
     assert_eq!(options.host, "::1");
     assert_eq!(options.port, 3307);
 }
+
+#[test]
+fn a_parameter_takes_underscores_and_an_unknown_tls_one_is_refused() {
+    let options = parse("mysql://localhost/db?ssl_mode=VERIFY_IDENTITY&statement_cache_capacity=3");
+    assert_eq!(format!("{:?}", options.ssl_mode), "VerifyIdentity");
+    assert_eq!(options.statement_cache_capacity, 3);
+    parse("mysql://localhost/db?application=x");
+
+    for key in ["sslverify", "ssl_root_cert", "tls-version", "SSL-Verify"] {
+        let url = format!("mysql://localhost/db?{key}=1");
+        let error = url.parse::<MySqlConnectOptions>().unwrap_err();
+        assert!(error.to_string().contains(key), "{error}");
+    }
+}

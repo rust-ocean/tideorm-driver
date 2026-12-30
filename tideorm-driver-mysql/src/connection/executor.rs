@@ -194,14 +194,20 @@ impl MySqlConnection {
                         last_insert_id: ok.last_insert_id,
                     };
 
+                    // Settled before the yield: a stream dropped there must not leave
+                    // a reply awaited that the server will not send.
+                    let more = ok.status.contains(Status::SERVER_MORE_RESULTS_EXISTS);
+                    if !more {
+                        self.inner.stream.waiting.pop_front();
+                    }
+
                     r#yield!(Either::Left(done));
 
-                    if ok.status.contains(Status::SERVER_MORE_RESULTS_EXISTS) {
+                    if more {
                         // more result sets exist, continue to the next one
                         continue;
                     }
 
-                    self.inner.stream.waiting.pop_front();
                     return Ok(());
                 }
 
@@ -233,16 +239,21 @@ impl MySqlConnection {
                         };
 
                         self.inner.stream.status_flags = status;
+                        let more = status.contains(Status::SERVER_MORE_RESULTS_EXISTS);
+                        if more {
+                            *self.inner.stream.waiting.front_mut().unwrap() = Waiting::Result;
+                        } else {
+                            self.inner.stream.waiting.pop_front();
+                        }
+
                         r#yield!(Either::Left(MySqlQueryResult {
                             rows_affected,
                             last_insert_id,
                         }));
 
-                        if status.contains(Status::SERVER_MORE_RESULTS_EXISTS) {
-                            *self.inner.stream.waiting.front_mut().unwrap() = Waiting::Result;
+                        if more {
                             break;
                         }
-                        self.inner.stream.waiting.pop_front();
                         return Ok(());
                     }
 

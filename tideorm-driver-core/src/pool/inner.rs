@@ -104,8 +104,10 @@ impl<DB: Database> PoolInner<DB> {
     }
 
     pub(crate) fn close_event(&self) -> CloseEvent {
+        // listening before the check, so a close between the two is not missed
+        let listener = self.on_closed.listen();
         CloseEvent {
-            listener: (!self.is_closed()).then(|| self.on_closed.listen()),
+            listener: (!self.is_closed()).then_some(listener),
         }
     }
 
@@ -228,6 +230,9 @@ impl<DB: Database> PoolInner<DB> {
                         } else {
                             // This can happen if the pool was closed between `acquire_permit()`
                             // and `try_increment_size()`.
+                            if self.is_closed() {
+                                return Err(Error::PoolClosed);
+                            }
                             tracing::debug!("woke but was unable to acquire idle connection or open new one; retrying");
                             // If so, we're likely in the current-thread runtime if it's Tokio,
                             // and so we should yield to let any spawned return_to_pool() tasks
@@ -411,7 +416,11 @@ async fn check_idle_conn<DB: Database>(
         });
     if should_ping {
         // Check that the connection is still live
-        if let Err(error) = conn.ping().await {
+        // half of `acquire_timeout` at most, which leaves time to open another
+        let pinged = crate::rt::timeout(options.acquire_timeout / 2, conn.ping())
+            .await
+            .unwrap_or(Err(Error::PoolTimedOut));
+        if let Err(error) = pinged {
             // an error here means the other end has hung up or we lost connectivity
             // either way we're fine to just discard the connection
             // the error itself here isn't necessarily unexpected so WARN is too strong

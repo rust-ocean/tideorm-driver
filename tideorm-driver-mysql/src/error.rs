@@ -124,7 +124,7 @@ fn kind_of(number: u16, sqlstate: Option<&str>) -> ErrorKind {
             ER_LOCK_WAIT_TIMEOUT | ER_LOCK_NOWAIT => ErrorKind::LockNotAvailable,
             ER_TRUNCATED_WRONG_VALUE_FOR_FIELD => ErrorKind::InvalidValue,
             ER_LOCK_DEADLOCK => ErrorKind::Deadlock,
-            tidb::ER_WRITE_CONFLICT => ErrorKind::SerializationFailure,
+            ER_CHECKREAD | tidb::ER_WRITE_CONFLICT => ErrorKind::SerializationFailure,
             ER_QUERY_INTERRUPTED | ER_QUERY_TIMEOUT | mariadb::ER_STATEMENT_TIMEOUT => {
                 ErrorKind::StatementTimeout
             }
@@ -160,6 +160,10 @@ fn kind_of(number: u16, sqlstate: Option<&str>) -> ErrorKind {
 ///
 /// For reference: <https://dev.mysql.com/doc/mysql-errors/8.0/en/server-error-reference.html>.
 pub(crate) mod error_codes {
+    /// "Record has changed since last read": another transaction wrote the row
+    /// first, as MariaDB reports under `innodb_snapshot_isolation`. Its SQLSTATE
+    /// is the catch-all `HY000`.
+    pub const ER_CHECKREAD: u16 = 1020;
     /// Caused when a DDL operation creates duplicated keys.
     pub const ER_DUP_KEY: u16 = 1022;
     /// Caused when a DML operation tries create a duplicated entry for a key,

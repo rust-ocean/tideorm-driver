@@ -167,10 +167,8 @@ impl EstablishParams {
         // Configure a busy timeout
         // This causes SQLite to automatically sleep in increasing intervals until the time
         // when there is something locked during [sqlite3_step].
-        //
-        // We also need to convert the u128 value to i32, checking we're not overflowing.
-        let ms = i32::try_from(self.busy_timeout.as_millis())
-            .expect("Given busy timeout value is too big.");
+        // past SQLite's limit of about 24 days, wait that long
+        let ms = i32::try_from(self.busy_timeout.as_millis()).unwrap_or(i32::MAX);
 
         handle.call_with_result(|db| unsafe { sqlite3_busy_timeout(db, ms) })?;
 

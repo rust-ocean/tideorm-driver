@@ -7,8 +7,8 @@ use std::{borrow::Cow, str};
 use libsqlite3_sys::{
     sqlite3, sqlite3_errmsg, sqlite3_errstr, sqlite3_extended_errcode, SQLITE_BUSY,
     SQLITE_CONSTRAINT_CHECK, SQLITE_CONSTRAINT_FOREIGNKEY, SQLITE_CONSTRAINT_NOTNULL,
-    SQLITE_CONSTRAINT_PRIMARYKEY, SQLITE_CONSTRAINT_UNIQUE, SQLITE_ERROR, SQLITE_LOCKED,
-    SQLITE_NOMEM,
+    SQLITE_CONSTRAINT_PRIMARYKEY, SQLITE_CONSTRAINT_TRIGGER, SQLITE_CONSTRAINT_UNIQUE,
+    SQLITE_ERROR, SQLITE_LOCKED, SQLITE_NOMEM,
 };
 
 pub(crate) use driver_core::error::*;
@@ -132,6 +132,10 @@ fn kind_of(code: c_int, message: &str) -> ErrorKind {
     match code {
         SQLITE_CONSTRAINT_UNIQUE | SQLITE_CONSTRAINT_PRIMARYKEY => ErrorKind::UniqueViolation,
         SQLITE_CONSTRAINT_FOREIGNKEY => ErrorKind::ForeignKeyViolation,
+        // SQLite enforces `ON DELETE/UPDATE RESTRICT` as an internal trigger.
+        SQLITE_CONSTRAINT_TRIGGER if message == "FOREIGN KEY constraint failed" => {
+            ErrorKind::ForeignKeyViolation
+        }
         SQLITE_CONSTRAINT_NOTNULL => ErrorKind::NotNullViolation,
         SQLITE_CONSTRAINT_CHECK => ErrorKind::CheckViolation,
         // A busy or locked database, under any of their extended codes: the

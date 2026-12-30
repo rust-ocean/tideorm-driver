@@ -68,3 +68,17 @@ fn a_star_level_takes_only_braced_bounds() {
         assert!(PgLQueryLevel::from_str(malformed).is_err(), "{malformed}");
     }
 }
+
+#[test]
+fn lquery_alternatives_are_written_as_read() {
+    for query in ["Top.Science|Hobbies", "!a|b", "a*@|b%.*{1,2}.!c@|d*"] {
+        assert_eq!(PgLQuery::from_str(query).unwrap().to_string(), query);
+    }
+}
+
+#[test]
+fn an_ltree_label_may_hold_hyphens() {
+    let ltree = <PgLTree as Type<Postgres>>::type_info();
+    let path = decode::<PgLTree>(b"\x01en-US.a", ltree).unwrap();
+    assert_eq!(path.to_string(), "en-US.a");
+}

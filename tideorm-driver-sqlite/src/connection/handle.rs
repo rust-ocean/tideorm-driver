@@ -6,7 +6,8 @@ use std::{io, ptr};
 use crate::error::Error;
 use libsqlite3_sys::{
     sqlite3, sqlite3_close, sqlite3_db_filename, sqlite3_exec, sqlite3_extended_result_codes,
-    sqlite3_get_autocommit, sqlite3_last_insert_rowid, sqlite3_open_v2, SQLITE_OK,
+    sqlite3_get_autocommit, sqlite3_last_insert_rowid, sqlite3_open_v2, sqlite3_total_changes,
+    SQLITE_OK,
 };
 
 use crate::SqliteError;
@@ -106,6 +107,12 @@ impl ConnectionHandle {
     pub(crate) fn last_insert_rowid(&mut self) -> i64 {
         // SAFETY: we have exclusive access to the database handle
         unsafe { sqlite3_last_insert_rowid(self.as_ptr()) }
+    }
+
+    /// Rows written over the connection's life, triggers' included.
+    pub(crate) fn total_changes(&mut self) -> i32 {
+        // SAFETY: we have exclusive access to the database handle
+        unsafe { sqlite3_total_changes(self.as_ptr()) }
     }
 
     pub(crate) fn last_error(&mut self) -> Option<SqliteError> {

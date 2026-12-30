@@ -294,7 +294,7 @@ fn write_variants(f: &mut Formatter<'_>, variants: &[PgLQueryVariant], not: bool
     if let Some(variant) = iter.next() {
         write!(f, "{}{}", if not { "!" } else { "" }, variant)?;
         for variant in iter {
-            write!(f, ".{variant}")?;
+            write!(f, "|{variant}")?;
         }
     }
     Ok(())

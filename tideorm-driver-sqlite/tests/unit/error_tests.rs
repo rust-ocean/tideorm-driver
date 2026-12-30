@@ -19,6 +19,12 @@ fn result_codes_and_messages_classify_the_error() {
             ErrorKind::ForeignKeyViolation,
         ),
         (
+            1811,
+            "FOREIGN KEY constraint failed",
+            ErrorKind::ForeignKeyViolation,
+        ),
+        (1811, "a trigger's own RAISE", ErrorKind::Other),
+        (
             1299,
             "NOT NULL constraint failed: t.a",
             ErrorKind::NotNullViolation,

@@ -219,14 +219,20 @@ impl<C: DerefMut<Target = PgConnection>> PgCopyIn<C> {
     pub async fn read_from(&mut self, mut source: impl AsyncRead + Unpin) -> Result<&mut Self> {
         let conn: &mut PgConnection = self.conn.as_deref_mut().expect("copy_from: conn taken");
         loop {
+            // Nothing else stays buffered, so the header written next starts the buffer, where
+            // its length is patched. A call cancelled mid-read leaves an empty `CopyData`,
+            // which the server accepts.
+            conn.inner.stream.flush().await?;
             let buf = conn.inner.stream.write_buffer_mut();
 
             // Write the CopyData format code and reserve space for the length.
-            // This may end up sending an empty `CopyData` packet if, after this point,
-            // we get canceled or read 0 bytes, but that should be fine.
             buf.put_slice(b"d\0\0\0\x04");
 
-            let read = buf.read_from(&mut source).await?;
+            let read = buf.read_from(&mut source).await;
+            if !matches!(read, Ok(read) if read > 0) {
+                buf.clear();
+            }
+            let read = read?;
 
             if read == 0 {
                 break;
@@ -237,8 +243,6 @@ impl<C: DerefMut<Target = PgConnection>> PgCopyIn<C> {
                 .map_err(|_| err_protocol!("number of bytes read exceeds 2^31 - 1: {}", read))?;
 
             (&mut buf.get_mut()[1..]).put_i32(read32 + 4);
-
-            conn.inner.stream.flush().await?;
         }
 
         Ok(self)
@@ -321,7 +325,11 @@ async fn pg_begin_copy_out<'c, C: DerefMut<Target = PgConnection> + Send + 'c>(
     conn.queue_simple_query(statement)?;
     conn.inner.stream.flush().await?;
 
-    let _: CopyOutResponse = conn.inner.stream.recv_expect().await?;
+    let message = conn.inner.stream.recv().await?;
+    if message.format == BackendMessageFormat::CopyInResponse {
+        return Err(conn.refuse_copy_in().await);
+    }
+    let _: CopyOutResponse = message.decode()?;
 
     let stream: TryAsyncStream<'c, Bytes> = try_stream! {
         loop {
@@ -346,3 +354,7 @@ async fn pg_begin_copy_out<'c, C: DerefMut<Target = PgConnection> + Send + 'c>(
 
     Ok(Box::pin(stream))
 }
+
+#[cfg(test)]
+#[path = "../tests/unit/copy_tests.rs"]
+mod tests;

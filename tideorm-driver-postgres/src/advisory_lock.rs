@@ -188,7 +188,8 @@ impl PgAdvisoryLock {
     ///
     /// The returned guard queues a `pg_advisory_unlock()` call on the connection when dropped,
     /// which will be executed the next time the connection is used, or when returned to a
-    /// [`PgPool`][crate::PgPool] in the case of `PoolConnection<Postgres>`.
+    /// [`PgPool`][crate::PgPool] in the case of `PoolConnection<Postgres>`. In a failed
+    /// transaction it waits for the transaction to be rolled back.
     ///
     /// Postgres allows a single connection to acquire a given lock more than once without releasing
     /// it first, so in that sense the lock is re-entrant. However, the number of unlock operations
@@ -240,7 +241,8 @@ impl PgAdvisoryLock {
     ///
     /// The returned guard queues a `pg_advisory_unlock()` call on the connection when dropped,
     /// which will be executed the next time the connection is used, or when returned to a
-    /// [`PgPool`][crate::PgPool] in the case of `PoolConnection<Postgres>`.
+    /// [`PgPool`][crate::PgPool] in the case of `PoolConnection<Postgres>`. In a failed
+    /// transaction it waits for the transaction to be rolled back.
     ///
     /// Postgres allows a single connection to acquire a given lock more than once without releasing
     /// it first, so in that sense the lock is re-entrant. However, the number of unlock operations
@@ -361,11 +363,14 @@ impl<C: AsMut<PgConnection>> PgAdvisoryLockGuard<C> {
     /// This method is cancel safe. The `pg_advisory_unlock()` call is queued before the first
     /// `.await`, so it runs exactly once even if the future is dropped: then it runs the next time
     /// the connection is used, or when it is returned to a [`PgPool`][crate::PgPool].
+    ///
+    /// In a failed transaction the server refuses the call, so it stays queued until the
+    /// transaction has been rolled back.
     pub async fn release_now(mut self) -> Result<C> {
         let mut conn = self.conn.take().expect(NONE_ERR);
-        conn.as_mut()
-            .queue_simple_query(self.lock.get_release_query())?;
-        conn.as_mut().wait_until_ready().await?;
+        let unlock = self.lock.get_release_query().to_owned();
+        conn.as_mut().inner.unlocks.push(unlock);
+        conn.as_mut().drain_abandoned().await?;
 
         Ok(conn)
     }
@@ -422,12 +427,9 @@ impl<C: AsMut<PgConnection>> AsMut<PgConnection> for PgAdvisoryLockGuard<C> {
 impl<C: AsMut<PgConnection>> Drop for PgAdvisoryLockGuard<C> {
     fn drop(&mut self) {
         if let Some(mut conn) = self.conn.take() {
-            // Queue a simple query message to execute next time the connection is used.
-            // The `async fn` versions can safely use the prepared statement protocol,
-            // but this is the safest way to queue a query to execute on the next opportunity.
-            conn.as_mut()
-                .queue_simple_query(self.lock.get_release_query())
-                .expect("BUG: PgAdvisoryLock::get_release_query() somehow too long for protocol");
+            // Sent the next time the connection is used; `drop` cannot wait for a reply.
+            let unlock = self.lock.get_release_query().to_owned();
+            conn.as_mut().inner.unlocks.push(unlock);
         }
     }
 }

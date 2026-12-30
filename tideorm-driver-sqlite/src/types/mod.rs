@@ -59,37 +59,23 @@
 //! * If `REAL`, it is expected to be the (possibly fractional) number of days since the Julian epoch,
 //!   November 24, 4714 BCE 12:00 UTC, as if returned from the `julianday()` function.
 //!
-//! These types will always encode to a datetime string, either
-//! with a timezone offset (`DateTime<Tz>` for any `Tz: TimeZone`) or without (`NaiveDateTime`).
+//! These types will always encode to a datetime string: `NaiveDateTime` without a
+//! timezone offset, and `DateTime<Tz>`, for any `Tz: TimeZone`, as its UTC value with
+//! `+00:00`, in [RFC 3339 format][::chrono::DateTime::to_rfc3339_opts] (with `use_z: false`).
+//! So a `DateTime<FixedOffset>` reads back with the offset `+00:00`.
 //!
 //! ##### NOTE: `CURRENT_TIMESTAMP` and comparison/interoperability of `DATETIME` values
-//! As stated previously, `DateTime<Tz>` always encodes to a date-time string
-//! _with_ a timezone offset,
-//! in [RFC 3339 format][::chrono::DateTime::to_rfc3339_opts] (with `use_z: false`).
+//! Most of SQLite's datetime functions (including `datetime()` and
+//! `DEFAULT CURRENT_TIMESTAMP`) do not use this format. They instead use
+//! `YYYY-MM-DD HH:MM:SS.SSSS` without a timezone offset.
 //!
-//! However, most of SQLite's datetime functions
-//! (including `datetime()` and `DEFAULT CURRENT_TIMESTAMP`)
-//! do not use this format. They instead use `YYYY-MM-DD HH:MM:SS.SSSS` without a timezone offset.
+//! SQLite compares `DATETIME` values as text, so date-time strings in the SQLite format
+//! will generally _not_ compare consistently with date-time strings in the RFC 3339
+//! format, nor will text written with another offset. Decide up-front which one a column
+//! holds:
 //!
-//! This may cause problems with interoperability with other applications, and especially
-//! when comparing datetime values, which compares the actual string values lexicographically.
-//!
-//! Date-time strings in the SQLite format will generally _not_ compare consistently
-//! with date-time strings in the RFC 3339 format.
-//!
-//! We recommend that you decide up-front whether `DATETIME` values should be stored
-//! with explicit time zones or not, and use the corresponding type
-//! (and its corresponding offset, if applicable) _consistently_ throughout your
-//! application:
-//!
-//! * RFC 3339 format: `DateTime<Tz>` (e.g. `DateTime<Utc>`, `DateTime<Local>`, `DateTime<FixedOffset>`)
-//!   * Changing or mixing and matching offsets may break comparisons with existing timestamps.
-//!   * `DateTime<Local>` is **not recommended** for portable applications.
-//!   * `DateTime<FixedOffset>` is only recommended if the offset is **constant**.
+//! * RFC 3339 format: `DateTime<Tz>`
 //! * SQLite format: `NaiveDateTime`
-//!
-//! Note that non-constant offsets may still cause issues when comparing timestamps,
-//! as the comparison operators are not timezone-aware.
 //!
 //! ### [`uuid`](https://crates.io/crates/uuid)
 //!

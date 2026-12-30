@@ -52,6 +52,8 @@ pub(crate) enum Answer {
     Done,
     /// An `ErrorResponse`.
     Fail,
+    /// An `ErrorResponse` that leaves a failed transaction.
+    FailTransaction,
     /// `CommandComplete`, then the server ends the session.
     DoneThenClose,
     /// `CommandComplete`, once the flag is set.
@@ -109,10 +111,16 @@ pub(crate) fn serve(
                     }
                 }
                 match answer {
-                    Answer::Fail => send(&mut stream, b'E', b"SERROR\0C42601\0Mrefused\0\0")?,
+                    Answer::Fail | Answer::FailTransaction => {
+                        send(&mut stream, b'E', b"SERROR\0C42601\0Mrefused\0\0")?
+                    }
                     _ => send(&mut stream, b'C', b"SELECT 1\0")?,
                 }
-                send(&mut stream, b'Z', b"I")?;
+                let status: &[u8] = match answer {
+                    Answer::FailTransaction => b"E",
+                    _ => b"I",
+                };
+                send(&mut stream, b'Z', status)?;
                 if let Answer::DoneThenClose = answer {
                     return Ok(());
                 }

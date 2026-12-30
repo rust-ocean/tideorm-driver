@@ -29,7 +29,10 @@ pub struct PgListener {
     pool: Pool<Postgres>,
     connection: Option<PoolConnection<Postgres>>,
     buffer_rx: mpsc::UnboundedReceiver<Notification>,
-    buffer_tx: Option<mpsc::UnboundedSender<Notification>>,
+    // the listener keeps it, and each connection sends through a clone
+    buffer_tx: mpsc::UnboundedSender<Notification>,
+    // whether `connection` has subscribed to `channels`
+    subscribed: bool,
     channels: Vec<String>,
     ignore_close_event: bool,
     eager_reconnect: bool,
@@ -63,13 +66,14 @@ impl PgListener {
 
         // Setup a notification buffer
         let (sender, receiver) = mpsc::unbounded();
-        connection.inner.stream.notifications = Some(sender);
+        connection.inner.stream.notifications = Some(sender.clone());
 
         Ok(Self {
             pool: pool.clone(),
             connection: Some(connection),
             buffer_rx: receiver,
-            buffer_tx: None,
+            buffer_tx: sender,
+            subscribed: true,
             channels: Vec::new(),
             ignore_close_event: false,
             eager_reconnect: true,
@@ -185,18 +189,23 @@ impl PgListener {
     async fn connect_if_needed(&mut self) -> Result<(), Error> {
         if self.connection.is_none() {
             let mut connection = self.pool.acquire().await?;
-            connection.inner.stream.notifications = self.buffer_tx.take();
+            connection.inner.stream.notifications = Some(self.buffer_tx.clone());
+            // Held before subscribing: a cancelled call must not pool a subscribed connection.
+            self.subscribed = false;
+            self.connection = Some(connection);
+        }
 
-            let subscribed = connection
-                .execute(AssertSqlSafe(build_listen_all_query(&self.channels)))
-                .await;
+        if !self.subscribed {
+            let query = build_listen_all_query(&self.channels);
+            let connection = self.connection.as_mut().unwrap();
+            let subscribed = connection.execute(AssertSqlSafe(query)).await;
             if let Err(error) = subscribed {
-                // Keep the notification buffer for the next attempt.
-                self.buffer_tx = connection.inner.stream.notifications.take();
+                if let Some(mut connection) = self.connection.take() {
+                    connection.close_on_drop();
+                }
                 return Err(error);
             }
-
-            self.connection = Some(connection);
+            self.subscribed = true;
         }
 
         Ok(())
@@ -298,7 +307,6 @@ impl PgListener {
                 // update self state, and loop to try again.
                 Err(Error::Io(err)) if is_lost_connection(err.kind()) => {
                     if let Some(mut conn) = self.connection.take() {
-                        self.buffer_tx = conn.inner.stream.notifications.take();
                         // Close the connection in a background task, so we can continue.
                         conn.close_on_drop();
                     }
@@ -367,6 +375,7 @@ impl Drop for PgListener {
         if let Some(mut conn) = self.connection.take() {
             let fut = async move {
                 let _ = conn.execute("UNLISTEN *").await;
+                conn.inner.stream.notifications = None;
 
                 // Inline the drop handler from `PoolConnection` so it doesn't spawn another task,
                 // which may panic if this task is dropped while the runtime is shutting down.

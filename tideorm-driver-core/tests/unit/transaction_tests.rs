@@ -33,3 +33,28 @@ fn a_custom_begin_opens_only_the_outer_level() {
         Err(Error::InvalidSavePointStatement)
     ));
 }
+
+/// A nested begin that fails leaves the enclosing transaction as it was.
+#[test]
+fn a_failed_nested_begin_keeps_the_outer_transaction() {
+    use driver::{Connection, Executor, Row};
+
+    driver::test_block_on(async {
+        let mut conn = driver::SqliteConnection::connect("sqlite::memory:")
+            .await
+            .unwrap();
+        conn.execute("CREATE TABLE t (a INTEGER)").await.unwrap();
+
+        let mut tx = conn.begin().await.unwrap();
+        tx.execute("INSERT INTO t VALUES (1)").await.unwrap();
+        assert!(tx.begin_with("BEGIN IMMEDIATE").await.is_err());
+        tx.execute("INSERT INTO t VALUES (2)").await.unwrap();
+        tx.rollback().await.unwrap();
+
+        let row = driver::query("SELECT COUNT(*) FROM t")
+            .fetch_one(&mut conn)
+            .await
+            .unwrap();
+        assert_eq!(row.get::<i64, _>(0), 0);
+    });
+}

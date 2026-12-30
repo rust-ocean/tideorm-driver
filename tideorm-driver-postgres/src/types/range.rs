@@ -26,6 +26,10 @@ bitflags! {
     }
 }
 
+/// A PostgreSQL range.
+///
+/// The server's `empty` range has no representation here: decoding one is an error, so it is
+/// never mistaken for the unbounded range `(,)`.
 #[derive(Debug, PartialEq, Eq, Clone, Copy)]
 pub struct PgRange<T> {
     pub start: Bound<T>,
@@ -265,7 +269,7 @@ where
                 let flags = RangeFlags::from_bits_truncate(buf.try_get_u8()?);
 
                 if flags.contains(RangeFlags::EMPTY) {
-                    return Ok(PgRange { start, end });
+                    return Err(EMPTY_RANGE.into());
                 }
 
                 if !flags.contains(RangeFlags::LB_INF) {
@@ -300,6 +304,9 @@ where
                 let mut end = None;
 
                 let s = value.as_str()?;
+                if s == "empty" {
+                    return Err(EMPTY_RANGE.into());
+                }
 
                 // trim the wrapping braces/brackets
                 let inner = s
@@ -317,14 +324,15 @@ where
 
                 let mut element = String::new();
                 let mut done = false;
-                let mut quoted = false;
-                let mut in_quotes = false;
-                let mut in_escape = false;
-                let mut prev_ch = '\0';
                 let mut count = 0;
 
                 while !done {
                     element.clear();
+                    // each bound is quoted on its own
+                    let mut quoted = false;
+                    let mut in_quotes = false;
+                    let mut in_escape = false;
+                    let mut prev_ch = '\0';
 
                     loop {
                         match chars.next() {
@@ -396,6 +404,9 @@ where
     }
 }
 
+const EMPTY_RANGE: &str =
+    "an empty range has no `PgRange` representation; it is not the unbounded range `(,)`";
+
 fn parse_bound<T>(ch: char, value: Option<T>) -> Result<Bound<T>, BoxDynError> {
     Ok(if let Some(value) = value {
         match ch {
@@ -444,3 +455,7 @@ fn range_compatible<E: Type<Postgres>>(ty: &PgTypeInfo) -> bool {
 
     false
 }
+
+#[cfg(test)]
+#[path = "../../tests/unit/types_range_tests.rs"]
+mod tests;

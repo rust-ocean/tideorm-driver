@@ -68,11 +68,11 @@ impl Arguments for SqliteArguments {
 }
 
 impl SqliteArguments {
-    /// Binds the statement's parameters: an anonymous `?` takes the value
-    /// after the last one taken (`offset` by the statements before it), a
-    /// `?NNN` or `$NNN` the NNN-th. Returns how many anonymous parameters it
-    /// bound and the highest value it bound. A parameter with no value is an
-    /// error, not a NULL.
+    /// Binds the statement's parameters: an anonymous `?` takes the value at
+    /// the number SQLite gives it in its statement (`offset` by the anonymous
+    /// ones of the statements before), a `?NNN` or `$NNN` the NNN-th. Returns
+    /// the highest anonymous number and the highest value it bound. A parameter
+    /// with no value is an error, not a NULL.
     pub(super) fn bind(
         &self,
         handle: &mut StatementHandle,
@@ -95,7 +95,8 @@ impl SqliteArguments {
                         ))
                     })?
             } else {
-                arg_i += 1;
+                // not the last anonymous one plus one: `?2, ?` numbers the `?` 3
+                arg_i = offset + param_i;
                 arg_i
             };
 

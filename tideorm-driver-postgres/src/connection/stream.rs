@@ -15,7 +15,7 @@ use crate::message::{
     BackendMessage, BackendMessageFormat, EncodeMessage, FrontendMessage, Notice, Notification,
     ParameterStatus, ReadyForQuery, ReceivedMessage, TransactionStatus,
 };
-use crate::net::{self, BufferedSocket, Socket};
+use crate::net::{self, BufferedSocket, Socket, SocketIntoBox};
 use crate::{PgConnectOptions, PgDatabaseError, PgSeverity};
 
 // the stream is a separate type from the connection to uphold the invariant where an instantiated
@@ -49,12 +49,13 @@ pub struct PgStream {
 
 impl PgStream {
     pub(super) async fn connect(options: &PgConnectOptions) -> Result<Self, Error> {
-        let socket_result = match options.fetch_socket() {
-            Some(ref path) => net::connect_uds(path, MaybeUpgradeTls(options)).await?,
-            None => net::connect_tcp(&options.host, options.port, MaybeUpgradeTls(options)).await?,
+        let socket = match options.fetch_socket() {
+            // `sslmode` does not apply to a Unix socket, as in libpq
+            Some(ref path) => net::connect_uds(path, SocketIntoBox).await?,
+            None => {
+                net::connect_tcp(&options.host, options.port, MaybeUpgradeTls(options)).await??
+            }
         };
-
-        let socket = socket_result?;
 
         Ok(Self {
             inner: BufferedSocket::new(socket),

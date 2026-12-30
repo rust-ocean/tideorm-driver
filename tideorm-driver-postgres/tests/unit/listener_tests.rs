@@ -1,6 +1,8 @@
 use super::*;
 use crate::test_support::{Answer, FakeServer};
 use driver_core::rt::{test_block_on, timeout};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::Arc;
 use std::time::Duration;
 
 #[test]
@@ -104,4 +106,44 @@ fn a_refused_listen_all_subscribes_nothing() {
         listener.listen_all(["good"]).await.unwrap();
         assert_eq!(listener.channels, ["good"]);
     });
+}
+
+#[test]
+fn a_cancelled_resubscribe_keeps_the_connection_and_its_sender() {
+    let reply = Arc::new(AtomicBool::new(false));
+    let gate = reply.clone();
+    let listens = AtomicUsize::new(0);
+    let server = FakeServer::start(move |sql| match sql {
+        r#"UNLISTEN "gone""# => Answer::DoneThenClose,
+        r#"LISTEN "a";"# if listens.fetch_add(1, Ordering::SeqCst) == 0 => {
+            Answer::DoneAfter(gate.clone())
+        }
+        _ => Answer::Done,
+    });
+
+    test_block_on(async {
+        let mut listener = PgListener::connect(&server.url).await.unwrap();
+        listener.listen("a").await.unwrap();
+        listener.unlisten("gone").await.unwrap();
+
+        // the reconnect's `LISTEN` gets no reply yet
+        let received = timeout(Duration::from_secs(1), listener.try_recv()).await;
+        assert!(received.is_err());
+        let connection = listener.connection.as_ref().expect("still held");
+        assert!(connection.inner.stream.notifications.is_some());
+
+        reply.store(true, Ordering::SeqCst);
+        listener.listen("b").await.unwrap();
+    });
+
+    assert_eq!(
+        server.queries()[..5],
+        [
+            r#"1:LISTEN "a""#,
+            r#"1:UNLISTEN "gone""#,
+            r#"2:LISTEN "a";"#,
+            r#"2:LISTEN "a";"#,
+            r#"2:LISTEN "b""#,
+        ]
+    );
 }

@@ -246,6 +246,12 @@ impl WriteBuffer {
         &mut self.buf[self.bytes_flushed..self.bytes_written]
     }
 
+    /// Drops everything not yet flushed.
+    pub fn clear(&mut self) {
+        self.bytes_written = 0;
+        self.bytes_flushed = 0;
+    }
+
     pub fn shrink(&mut self) {
         if self.bytes_flushed > 0 {
             // Move any data that remains to be flushed to the beginning of the buffer,

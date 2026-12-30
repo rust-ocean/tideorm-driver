@@ -64,7 +64,10 @@ impl<'a> DoHandshake<'a> {
         let handshake: Handshake = stream.recv_packet().await?.decode()?;
         let server = MySqlServer::from_version(&handshake.server_version);
 
-        let mut plugin = handshake.auth_plugin;
+        let mut plugin = handshake
+            .auth_plugin
+            .map(|plugin| plugin.permitted(options.enable_cleartext_plugin))
+            .transpose()?;
         let nonce = handshake.auth_plugin_data;
 
         stream.capabilities &= handshake.server_capabilities;
@@ -147,3 +150,7 @@ impl WithSocket for DoHandshake<'_> {
         self.do_handshake(socket).await
     }
 }
+
+#[cfg(test)]
+#[path = "../../tests/unit/connection_establish_tests.rs"]
+mod tests;

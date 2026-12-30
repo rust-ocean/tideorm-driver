@@ -387,3 +387,33 @@ fn an_error_in_an_abandoned_reply_does_not_fail_the_next_statement() {
         assert!(conn.inner.stream.waiting.is_empty());
     });
 }
+
+/// Dropping a stream on its last result, an OK or the end of a result set, leaves no reply
+/// awaited: the server sends nothing more.
+#[test]
+fn a_stream_dropped_on_its_last_result_leaves_no_reply_awaited() {
+    driver_core::rt::test_block_on(async {
+        for reply in [
+            packet(&[0, 1, 0, 2, 0, 0, 0]),
+            [
+                packet(&[1]),
+                column(0xfd),
+                packet(&[0xfe, 0, 0, 2, 0, 0, 0]),
+            ]
+            .concat(),
+        ] {
+            let (mut conn, input) = connection(10);
+            *input.lock().unwrap() = reply;
+            {
+                let stream = conn
+                    .run("SELECT 1".into_sql_str(), None, true)
+                    .await
+                    .unwrap();
+                let mut stream = pin!(stream);
+                let item = stream.try_next().await.unwrap();
+                assert!(matches!(item, Some(Either::Left(_))));
+            }
+            assert!(conn.inner.stream.waiting.is_empty());
+        }
+    });
+}

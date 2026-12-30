@@ -64,3 +64,9 @@ fn malformed_arrays_fail_without_panicking() {
         assert!(<Vec<i32> as Decode<Postgres>>::decode(value).is_err());
     }
 }
+
+#[test]
+fn a_two_dimensional_text_array_is_refused() {
+    let value = text("{{a,b},{c,d}}", PgTypeInfo::TEXT_ARRAY);
+    assert!(<Vec<String> as Decode<Postgres>>::decode(value).is_err());
+}

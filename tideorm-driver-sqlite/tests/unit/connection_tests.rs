@@ -275,3 +275,91 @@ fn a_name_two_result_columns_share_reads_only_by_position() {
         conn.close().await.unwrap();
     });
 }
+
+#[test]
+fn a_one_row_fetch_reports_a_commit_that_fails() {
+    driver_core::rt::test_block_on(async {
+        use driver_core::executor::Executor;
+        use driver_core::row::Row;
+        use driver_core::transaction::TransactionState;
+
+        let mut conn = SqliteConnection::connect("sqlite::memory:").await.unwrap();
+        conn.execute(
+            "CREATE TABLE p (id INTEGER PRIMARY KEY); \
+             CREATE TABLE c (id INTEGER PRIMARY KEY, \
+             p INTEGER REFERENCES p (id) DEFERRABLE INITIALLY DEFERRED)",
+        )
+        .await
+        .unwrap();
+        for _ in 0..2 {
+            let error = query("INSERT INTO c (p) VALUES (1) RETURNING id")
+                .fetch_optional(&mut conn)
+                .await
+                .unwrap_err();
+            assert!(error.to_string().contains("FOREIGN KEY"), "{error}");
+            assert_eq!(conn.transaction_state(), TransactionState::Idle);
+        }
+        let row = query("SELECT count(*) FROM c")
+            .fetch_one(&mut conn)
+            .await
+            .unwrap();
+        assert_eq!(row.get::<i64, _>(0), 0);
+        conn.close().await.unwrap();
+    });
+}
+
+#[test]
+fn sql_that_goes_on_after_a_nul_is_refused() {
+    driver_core::rt::test_block_on(async {
+        use driver_core::executor::Executor;
+
+        let mut conn = SqliteConnection::connect("sqlite::memory:").await.unwrap();
+        for sql in ["SELECT 1\0", "SELECT 1;\0 \0\n"] {
+            conn.execute(sql).await.unwrap();
+        }
+        for sql in ["SELECT 1;\0x", "SELECT 1\0; SELECT 2"] {
+            let error = conn.execute(sql).await.unwrap_err();
+            assert!(
+                matches!(error, Error::InvalidArgument(_)),
+                "{sql:?}: {error}"
+            );
+        }
+        conn.close().await.unwrap();
+    });
+}
+
+#[test]
+fn a_statement_that_writes_nothing_affects_no_rows() {
+    driver_core::rt::test_block_on(async {
+        use driver_core::executor::Executor;
+
+        let mut conn = SqliteConnection::connect("sqlite::memory:").await.unwrap();
+        conn.execute("CREATE TABLE t (v); INSERT INTO t VALUES (1), (2)")
+            .await
+            .unwrap();
+        let done = conn.execute("CREATE INDEX i ON t (v)").await.unwrap();
+        assert_eq!(done.rows_affected(), 0);
+        let done = conn.execute("UPDATE t SET v = 3; SELECT 1").await.unwrap();
+        assert_eq!(done.rows_affected(), 2);
+        conn.close().await.unwrap();
+    });
+}
+
+#[test]
+fn two_threads_can_decode_one_row() {
+    driver_core::rt::test_block_on(async {
+        use driver_core::row::Row;
+
+        let mut conn = SqliteConnection::connect("sqlite::memory:").await.unwrap();
+        let row = query("SELECT 12345").fetch_one(&mut conn).await.unwrap();
+        std::thread::scope(|scope| {
+            for _ in 0..2 {
+                scope.spawn(|| {
+                    let text: &str = row.try_get_unchecked(0).unwrap();
+                    assert_eq!(text, "12345");
+                });
+            }
+        });
+        conn.close().await.unwrap();
+    });
+}

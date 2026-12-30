@@ -60,6 +60,16 @@ impl VirtualStatement {
     pub(crate) fn new(mut query: &str, persistent: bool) -> Result<Self, Error> {
         query = query.trim();
 
+        // SQLite reads no further than a NUL.
+        if let Some((sql, rest)) = query.split_once('\0') {
+            if !rest.chars().all(|c| c == '\0' || c.is_whitespace()) {
+                return Err(Error::InvalidArgument(
+                    "the SQL text continues after a NUL, which SQLite does not read".into(),
+                ));
+            }
+            query = sql.trim_end();
+        }
+
         if query.len() > i32::MAX as usize {
             return Err(err_protocol!(
                 "query string must be smaller than {} bytes",

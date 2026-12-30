@@ -63,3 +63,12 @@ fn a_vitess_parser_error_is_a_syntax_error() {
     );
     assert_eq!(error("VT13001: [BUG] something").kind(), ErrorKind::Other);
 }
+
+/// A transaction that lost a write race is worth running again.
+#[test]
+fn a_record_changed_since_it_was_read_is_a_serialization_failure() {
+    assert_eq!(
+        kind_of(1020, Some("HY000")),
+        ErrorKind::SerializationFailure
+    );
+}

@@ -27,11 +27,10 @@ impl ProtocolDecode<'_, bool> for AuthSwitchRequest {
             ));
         }
 
-        let plugin = buf.get_str_nul()?.parse()?;
-
-        if matches!(plugin, AuthPlugin::MySqlClearPassword) && !enable_cleartext_plugin {
-            return Err(err_protocol!("mysql_cleartext_plugin disabled"));
-        }
+        let plugin = buf
+            .get_str_nul()?
+            .parse::<AuthPlugin>()?
+            .permitted(enable_cleartext_plugin)?;
 
         if matches!(plugin, AuthPlugin::MySqlClearPassword) && buf.is_empty() {
             // Contrary to the MySQL protocol, AWS Aurora with IAM sends

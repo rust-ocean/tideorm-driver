@@ -13,6 +13,7 @@ use crate::message::{BackendMessageFormat, CopyFail, Query, ReadyForQuery, Termi
 use crate::statement::PgStatementMetadata;
 use crate::types::Oid;
 use crate::{PgConnectOptions, PgTypeInfo, Postgres};
+use driver_core::transaction::TransactionState;
 
 pub(crate) use driver_core::connection::*;
 
@@ -70,6 +71,10 @@ pub struct PgConnectionInner {
 
     // depth of the transactions and savepoints this connection has begun
     pub(crate) transaction_depth: usize,
+
+    // advisory unlocks not sent yet: a failed transaction refuses them, and the session would
+    // keep the lock
+    pub(crate) unlocks: Vec<String>,
 }
 
 pub(crate) struct TableData {
@@ -121,6 +126,20 @@ impl PgConnection {
     /// call, a queued rollback), so an error the server sent in one is that statement's, not
     /// the new one's; the `ReadyForQuery` after it still records the transaction's state.
     pub(crate) async fn drain_abandoned(&mut self) -> Result<(), Error> {
+        self.drain_replies().await?;
+
+        while self.inner.stream.transaction_state != TransactionState::Failed {
+            let Some(unlock) = self.inner.unlocks.pop() else {
+                break;
+            };
+            self.queue_simple_query(&unlock)?;
+            self.drain_replies().await?;
+        }
+
+        Ok(())
+    }
+
+    async fn drain_replies(&mut self) -> Result<(), Error> {
         loop {
             match self.wait_until_ready().await {
                 Err(Error::Database(_)) => {}
@@ -130,11 +149,33 @@ impl PgConnection {
     }
 
     pub(crate) async fn recv_ready_for_query(&mut self) -> Result<(), Error> {
-        let _: ReadyForQuery = self.inner.stream.recv_expect().await?;
+        let message = self.inner.stream.recv().await?;
+        // a later `COPY .. FROM STDIN` in the same query string
+        if message.format == BackendMessageFormat::CopyInResponse {
+            return Err(self.refuse_copy_in().await);
+        }
+        let _: ReadyForQuery = message.decode()?;
 
         self.inner.pending_ready_for_query_count -= 1;
 
         Ok(())
+    }
+
+    /// Ends a `COPY .. FROM STDIN` that has no data to send and reads the rest of its reply, so
+    /// the connection stays usable. Returns the error for the caller.
+    pub(crate) async fn refuse_copy_in(&mut self) -> Error {
+        let fail = CopyFail::new("COPY FROM STDIN was run as a plain statement");
+        let ended = match self.inner.stream.send(fail).await {
+            Ok(()) => self.drain_abandoned().await,
+            Err(error) => Err(error),
+        };
+        ended.err().unwrap_or_else(|| {
+            Error::InvalidArgument(
+                "`COPY .. FROM STDIN` takes its data through `copy_in_raw`; it cannot run as a \
+                 statement"
+                    .into(),
+            )
+        })
     }
 
     /// Counts a `ReadyForQuery` the stream has received; the stream already
@@ -162,7 +203,7 @@ impl PgConnection {
     }
 
     pub(crate) fn in_transaction(&self) -> bool {
-        self.inner.stream.transaction_state == driver_core::transaction::TransactionState::Active
+        self.inner.stream.transaction_state == TransactionState::Active
     }
 }
 
@@ -227,7 +268,9 @@ impl Connection for PgConnection {
 
     #[doc(hidden)]
     fn is_flushed(&self) -> bool {
-        self.inner.pending_ready_for_query_count == 0 && self.inner.stream.write_buffer().is_empty()
+        self.inner.pending_ready_for_query_count == 0
+            && self.inner.stream.write_buffer().is_empty()
+            && self.inner.unlocks.is_empty()
     }
 }
 

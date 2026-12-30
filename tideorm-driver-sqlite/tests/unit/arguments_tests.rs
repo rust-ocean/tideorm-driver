@@ -149,3 +149,26 @@ fn every_value_taken_is_accepted() {
         assert_eq!(sum, 2 + 12);
     });
 }
+
+/// A `?` after a `?NNN` takes the number SQLite gives it, one past it.
+#[test]
+fn an_anonymous_parameter_follows_a_numbered_one() {
+    driver_core::rt::test_block_on(async {
+        let mut conn = table().await;
+        let row = query::<Sqlite>("SELECT ?2, ?")
+            .bind(1_i64)
+            .bind(2_i64)
+            .bind(3_i64)
+            .fetch_one(&mut conn)
+            .await
+            .unwrap();
+        assert_eq!((row.get::<i64, _>(0), row.get::<i64, _>(1)), (2, 3));
+
+        let error = query::<Sqlite>("SELECT ?1, ?")
+            .bind(1_i64)
+            .fetch_one(&mut conn)
+            .await
+            .unwrap_err();
+        refused(&error);
+    });
+}

@@ -48,3 +48,29 @@ fn debug_leaves_the_password_and_client_key_out() {
     assert!(!shown.contains("s3cret-pw"), "{shown}");
     assert!(!shown.contains("80, 82, 73"), "the key's bytes: {shown}");
 }
+
+#[test]
+fn an_unreadable_environment_setting_fails_until_it_is_set() {
+    let (mode, error) = env_setting::<PgSslMode>(
+        "PGSSLMODE",
+        Some("verify_full".into()),
+        "disable or verify-full",
+    );
+    assert!(mode.is_none());
+    let message = error.clone().unwrap();
+    assert!(
+        message.contains("PGSSLMODE") && message.contains("verify-full"),
+        "{message}"
+    );
+    let (_, unset) = env_setting::<u16>("PGPORT", Some(String::new()), "a port");
+    assert!(unset.is_none());
+
+    let mut options = PgConnectOptions::new_without_pgpass();
+    options.ssl_mode_error = error;
+    options.port_error = Some("invalid PGPORT".into());
+    assert!(options.check_environment().is_err());
+    let options = options.port(5432);
+    assert!(options.check_environment().is_err());
+    let options = options.ssl_mode(PgSslMode::Require);
+    assert!(options.check_environment().is_ok());
+}

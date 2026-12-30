@@ -11,7 +11,7 @@ use std::str::FromStr;
 /// Represents ltree specific errors
 #[derive(Debug, thiserror::Error)]
 pub enum PgLTreeParseError {
-    /// LTree labels can only contain [A-Za-z0-9_]
+    /// LTree labels can only contain [A-Za-z0-9_-], up to 1000 characters
     #[error("ltree label contains invalid characters")]
     InvalidLtreeLabel,
 
@@ -29,10 +29,11 @@ impl PgLTreeLabel {
         S: Into<String>,
     {
         let label = label.into();
-        if label.len() <= 256
+        // PostgreSQL 16's limits; an older server refuses what it cannot hold
+        if label.len() <= 1000
             && label
                 .bytes()
-                .all(|c| c.is_ascii_alphabetic() || c.is_ascii_digit() || c == b'_')
+                .all(|c| c.is_ascii_alphanumeric() || c == b'_' || c == b'-')
         {
             Ok(Self(label))
         } else {

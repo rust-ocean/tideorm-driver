@@ -108,10 +108,12 @@ fn load_password_from_reader(
         }
     }
 
+    let mut number = 0_usize;
     while let Ok(n) = reader.read_line(&mut line) {
         if n == 0 {
             break;
         }
+        number += 1;
 
         if line.starts_with('#') {
             // comment, do nothing
@@ -120,7 +122,8 @@ fn load_password_from_reader(
             trim_newline(&mut line);
             match load_password_from_line(&line, host, port, username, database) {
                 Err(err) => {
-                    tracing::warn!(line = line, "Malformed line in pgpass file: {err}");
+                    // never the line: it may hold a password
+                    tracing::warn!(line = number, "Malformed line in pgpass file: {err}");
                 }
                 Ok(Some(password)) => return Some(password),
                 Ok(None) => (),

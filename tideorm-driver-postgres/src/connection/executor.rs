@@ -218,8 +218,13 @@ impl PgConnection {
                     None => match self.inner.stream.recv().await {
                         Ok(message) => message,
                         Err(error) => {
-                            if reused && is_stale_plan(&error) {
+                            if reused && is_stale_statement(&error) {
                                 self.forget_statement(query.as_str());
+                            }
+                            if is_unknown_object(&error) {
+                                // a dropped and recreated type has a new OID
+                                self.inner.cache_type_oid.clear();
+                                self.inner.cache_elem_type_to_array.clear();
                             }
                             return Err(error);
                         }
@@ -302,6 +307,10 @@ impl PgConnection {
                     }
 
                     // Message::ErrorResponse is handled in self.stream.recv()
+
+                    BackendMessageFormat::CopyInResponse => {
+                        return Err(self.refuse_copy_in().await);
+                    }
 
                     // indicates that a *new* set of rows are about to be returned
                     BackendMessageFormat::RowDescription => {
@@ -430,14 +439,25 @@ impl<'c> Executor<'c> for &'c mut PgConnection {
     }
 }
 
-/// Whether `error` is PostgreSQL refusing a prepared statement whose result columns a change to
-/// a table it reads has altered (`cached plan must not change result type`, `feature_not_supported`),
-/// which it does on every run until the statement is parsed again.
-fn is_stale_plan(error: &Error) -> bool {
+/// Whether `error` is PostgreSQL refusing a cached statement on every run until it is parsed
+/// again: a table change altered its result columns (`cached plan must not change result type`,
+/// `feature_not_supported`), `DEALLOCATE`/`DISCARD ALL` dropped it (`invalid_sql_statement_name`),
+/// or a type it names was dropped (`cache lookup failed for type`, `internal_error`).
+fn is_stale_statement(error: &Error) -> bool {
+    has_code(error, &["0A000", "26000", "XX000"])
+}
+
+/// Whether `error` may come from the OID of a dropped type: `cache lookup failed for type`
+/// (`internal_error`), or `undefined_object`.
+fn is_unknown_object(error: &Error) -> bool {
+    has_code(error, &["42704", "XX000"])
+}
+
+fn has_code(error: &Error, codes: &[&str]) -> bool {
     error
         .as_database_error()
         .and_then(|error| error.code())
-        .is_some_and(|code| code == "0A000")
+        .is_some_and(|code| codes.contains(&code.as_ref()))
 }
 
 /// Whether a statement whose parameters are `parameters` reads values of the

@@ -66,7 +66,9 @@ where
     Tz::Offset: Display,
 {
     fn encode_by_ref(&self, buf: &mut SqliteArgumentsBuffer) -> Result<IsNull, BoxDynError> {
-        Encode::<Sqlite>::encode(self.to_rfc3339_opts(SecondsFormat::AutoSi, false), buf)
+        // SQLite compares the text, which orders as the instants do only in one offset.
+        let utc = self.with_timezone(&Utc);
+        Encode::<Sqlite>::encode(utc.to_rfc3339_opts(SecondsFormat::AutoSi, false), buf)
     }
 }
 

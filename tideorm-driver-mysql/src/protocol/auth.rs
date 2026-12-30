@@ -24,6 +24,15 @@ impl AuthPlugin {
         AuthPlugin::MySqlClearPassword,
     ];
 
+    /// Refuses `mysql_clear_password` unless the options enable it: the server
+    /// names the plugin, and answering it hands over the password.
+    pub(crate) fn permitted(self, enable_cleartext_plugin: bool) -> Result<Self, Error> {
+        if matches!(self, AuthPlugin::MySqlClearPassword) && !enable_cleartext_plugin {
+            return Err(err_protocol!("mysql_cleartext_plugin disabled"));
+        }
+        Ok(self)
+    }
+
     /// The plugin's name on the wire.
     pub(crate) fn name(self) -> &'static str {
         match self {

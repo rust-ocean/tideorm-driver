@@ -33,7 +33,8 @@ impl MySqlConnectOptions {
         }
 
         for (key, value) in url.query_pairs().into_iter() {
-            match &*key {
+            // `_` and `-` spell the same parameter
+            match &*key.to_ascii_lowercase().replace('_', "-") {
                 "sslmode" | "ssl-mode" => {
                     options = options.ssl_mode(value.parse().map_err(Error::config)?);
                 }
@@ -67,7 +68,14 @@ impl MySqlConnectOptions {
                     options = options.timezone(Some(value.to_string()));
                 }
 
-                _ => {}
+                // ignoring a misspelt one would leave verification off
+                name if name.starts_with("ssl") || name.starts_with("tls") => {
+                    return Err(Error::Configuration(
+                        format!("unknown MySQL URL parameter `{key}`").into(),
+                    ));
+                }
+
+                _ => tracing::warn!(parameter = %key, "ignoring an unknown MySQL URL parameter"),
             }
         }
 

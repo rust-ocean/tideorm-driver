@@ -356,6 +356,8 @@ impl<DB: Database> Floating<DB, Live<DB>> {
         }
         if self.inner.raw.transaction_state() != TransactionState::Idle {
             DB::TransactionManager::rollback(&mut self.inner.raw).await?;
+            // sends what the failed transaction held back
+            self.inner.raw.flush().await?;
         }
         Ok(())
     }

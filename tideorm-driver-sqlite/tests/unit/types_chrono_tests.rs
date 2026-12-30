@@ -33,3 +33,21 @@ fn a_julian_day_reads_as_sqlite_reads_it() {
         }
     });
 }
+
+/// SQLite compares the stored text, so every offset is written as the same UTC one.
+#[test]
+fn a_timestamp_is_written_in_utc_whatever_its_offset() {
+    driver_core::rt::test_block_on(async {
+        let mut conn = SqliteConnection::connect("sqlite::memory:").await.unwrap();
+        let moment = DateTime::parse_from_rfc3339("2024-03-01T01:00:00+02:00").unwrap();
+        let row = query::<Sqlite>("SELECT ?1, ?2")
+            .bind(moment)
+            .bind(moment.with_timezone(&Utc))
+            .fetch_one(&mut conn)
+            .await
+            .unwrap();
+        for column in 0..2 {
+            assert_eq!(row.get::<String, _>(column), "2024-02-29T23:00:00+00:00");
+        }
+    });
+}

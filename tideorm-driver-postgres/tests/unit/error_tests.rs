@@ -5,6 +5,7 @@ fn sqlstates_classify_the_error() {
     for (sqlstate, kind) in [
         ("23505", ErrorKind::UniqueViolation),
         ("23503", ErrorKind::ForeignKeyViolation),
+        ("23001", ErrorKind::ForeignKeyViolation),
         ("23502", ErrorKind::NotNullViolation),
         ("23514", ErrorKind::CheckViolation),
         ("23P01", ErrorKind::ExclusionViolation),

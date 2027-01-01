@@ -1,9 +1,9 @@
 //! Values decoded by what SQLite stores and the type their column declares,
 //! with no Rust type chosen by the caller.
 
-use chrono::{NaiveDate, NaiveDateTime, NaiveTime};
+use jiff::civil::{Date, DateTime, Time};
 
-use super::chrono::{
+use super::jiff::{
     decode_datetime_from_float, decode_datetime_from_int, decode_datetime_from_text,
     decode_time_from_text,
 };
@@ -28,12 +28,12 @@ pub enum SqliteDecodedValue {
     /// A blob.
     Blob(Vec<u8>),
     /// Text in a column declared `DATE` that holds a date.
-    Date(NaiveDate),
+    Date(Date),
     /// Text in a column declared `TIME` that holds a time of day.
-    Time(NaiveTime),
+    Time(Time),
     /// A value in a column declared `DATETIME` or `TIMESTAMP` that holds a
     /// timestamp: text, Unix seconds or a Julian day.
-    DateTime(NaiveDateTime),
+    DateTime(DateTime),
 }
 
 impl SqliteValueRef<'_> {
@@ -53,28 +53,28 @@ impl SqliteValueRef<'_> {
                 let value = self.int64()?;
                 match declared {
                     Some(DataType::Bool) => V::Bool(value != 0),
-                    Some(DataType::Datetime) => decode_datetime_from_int(value)
-                        .map_or(V::Integer(value), |at| V::DateTime(at.naive_local())),
+                    Some(DataType::Datetime) => {
+                        decode_datetime_from_int(value).map_or(V::Integer(value), V::DateTime)
+                    }
                     _ => V::Integer(value),
                 }
             }
             DataType::Float => {
                 let value = self.double()?;
                 match declared {
-                    Some(DataType::Datetime) => decode_datetime_from_float(value)
-                        .map_or(V::Real(value), |at| V::DateTime(at.naive_local())),
+                    Some(DataType::Datetime) => {
+                        decode_datetime_from_float(value).map_or(V::Real(value), V::DateTime)
+                    }
                     _ => V::Real(value),
                 }
             }
             DataType::Text => {
                 let text = self.text_owned()?;
                 let moment = match declared {
-                    Some(DataType::Date) => {
-                        NaiveDate::parse_from_str(&text, "%F").ok().map(V::Date)
-                    }
+                    Some(DataType::Date) => Date::strptime("%F", &text).ok().map(V::Date),
                     Some(DataType::Time) => decode_time_from_text(&text).map(V::Time),
                     Some(DataType::Datetime) => {
-                        decode_datetime_from_text(&text).map(|at| V::DateTime(at.naive_local()))
+                        decode_datetime_from_text(&text).map(|(at, _)| V::DateTime(at))
                     }
                     _ => None,
                 };

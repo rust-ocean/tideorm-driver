@@ -30,15 +30,25 @@ mod text;
 #[doc(no_inline)]
 pub use uuid::{self, Uuid};
 
-pub mod chrono {
-    #[doc(no_inline)]
-    pub use chrono::{
-        DateTime, FixedOffset, Local, NaiveDate, NaiveDateTime, NaiveTime, TimeZone, Utc,
-    };
-}
+#[doc(no_inline)]
+pub use jiff;
 
 #[doc(no_inline)]
 pub use rust_decimal::Decimal;
+
+/// The moment at `at`, `offset` from UTC, or an error past the range of a [`jiff::Timestamp`],
+/// which ends before a [`jiff::civil::DateTime`]'s: the end of year 9999 does not fit one.
+#[doc(hidden)]
+pub fn timestamp_at(
+    at: jiff::civil::DateTime,
+    offset: jiff::tz::Offset,
+) -> Result<jiff::Timestamp, crate::error::BoxDynError> {
+    offset.to_timestamp(at).map_err(|_| {
+        let last = jiff::Timestamp::MAX;
+        format!("{at} is outside the range of a `Timestamp`, which ends at {last}; a `DateTime` holds it")
+            .into()
+    })
+}
 
 /// `text`, a decimal number as a database prints it, as a [`Decimal`], or an error when its
 /// value does not fit one: parsing alone rounds away the digits past the 28 `Decimal` holds.

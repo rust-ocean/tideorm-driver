@@ -122,7 +122,7 @@ fn times_keep_their_sign_and_zero_dates_are_null() {
     }
     assert_eq!(
         text(column(ColumnType::Date), "2024-02-29"),
-        V::Date(NaiveDate::from_ymd_opt(2024, 2, 29).unwrap())
+        V::Date(Date::constant(2024, 2, 29))
     );
     assert_eq!(binary(column(ColumnType::Date), b"\0"), V::Null);
     assert_eq!(

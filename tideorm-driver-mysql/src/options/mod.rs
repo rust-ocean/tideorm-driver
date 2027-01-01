@@ -396,12 +396,12 @@ impl MySqlConnectOptions {
     ///
     /// ### Warning
     /// Changing this setting from its default will apply an unexpected skew to any
-    /// `chrono::DateTime<Utc>` value, whether passed as a parameter or decoded as a result.
+    /// `jiff::Timestamp` value, whether passed as a parameter or decoded as a result.
     /// `TIMESTAMP` values are not encoded with their UTC offset in the MySQL protocol,
     /// so encoding and decoding assumes the server timezone is *always* UTC.
     ///
     /// If you are changing this option, ensure your application only uses
-    /// `chrono::NaiveDateTime` and does not assume these timestamps can be placed on a
+    /// `jiff::civil::DateTime` and does not assume these timestamps can be placed on a
     /// real timeline without applying the proper offset.
     pub fn timezone(mut self, value: impl Into<Option<String>>) -> Self {
         self.timezone = value.into();

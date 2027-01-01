@@ -43,29 +43,30 @@
 //!
 //! Decoding a [`std::time::Duration`] returns an error if the `TIME` value is negative.
 //!
-//! ### [`chrono`](https://crates.io/crates/chrono)
+//! ### [`jiff`](https://crates.io/crates/jiff)
 //!
 //! | Rust type                             | MySQL/MariaDB type(s)                                |
 //! |---------------------------------------|------------------------------------------------------|
-//! | `chrono::DateTime<Utc>`               | DATETIME (as UTC; reads TIMESTAMP too)               |
-//! | `chrono::DateTime<Local>`             | DATETIME (as UTC; reads TIMESTAMP too)               |
-//! | `chrono::DateTime<FixedOffset>`       | DATETIME (as UTC; reads TIMESTAMP too)               |
-//! | `chrono::NaiveDateTime`               | DATETIME                                             |
-//! | `chrono::NaiveDate`                   | DATE                                                 |
-//! | `chrono::NaiveTime`                   | TIME (time-of-day only)                              |
-//! | `chrono::TimeDelta`                   | TIME (decodes full range; see note for encoding)     |
+//! | `jiff::Timestamp`                     | DATETIME (as UTC; reads TIMESTAMP too)               |
+//! | `jiff::civil::DateTime`               | DATETIME (reads TIMESTAMP too)                       |
+//! | `jiff::civil::Date`                   | DATE                                                 |
+//! | `jiff::civil::Time`                   | TIME (time-of-day only)                              |
+//! | `jiff::SignedDuration`                | TIME (decodes full range; see note for encoding)     |
+//!
+//! A `Timestamp` ends at 9999-12-30 22:00 UTC: reading a later one is an error. A `DateTime` holds
+//! the rest of year 9999.
 //!
 //! ### NOTE: MySQL's `TIME` type is dual-purpose
 //! MySQL's `TIME` type can be used as either a time-of-day value, or an interval.
-//! However, `chrono::NaiveTime` is designed only to represent a time-of-day.
+//! However, `jiff::civil::Time` is designed only to represent a time-of-day.
 //!
-//! Decoding a `TIME` value as `chrono::NaiveTime` will return an error if the value is out of range.
+//! Decoding a `TIME` value as `jiff::civil::Time` will return an error if the value is out of range.
 //!
-//! The [`MySqlTime`] type supports the full range and it also implements `TryInto<chrono::NaiveTime>`.
+//! The [`MySqlTime`] type supports the full range and it also implements `TryInto<jiff::civil::Time>`.
 //!
-//! Decoding a `chrono::TimeDelta` also supports the full range.
+//! Decoding a `jiff::SignedDuration` also supports the full range.
 //!
-//! To encode a `chrono::TimeDelta`, convert it to [`MySqlTime`] first using `TryFrom`/`TryInto`.
+//! To encode a `jiff::SignedDuration`, convert it to [`MySqlTime`] first using `TryFrom`/`TryInto`.
 //!
 //! ### [`decimal`](https://crates.io/crates/rust_decimal)
 //! | Rust type                             | MySQL/MariaDB type(s)                                |
@@ -131,7 +132,7 @@ mod uint;
 
 mod json;
 
-mod chrono;
+mod jiff;
 
 mod uuid;
 

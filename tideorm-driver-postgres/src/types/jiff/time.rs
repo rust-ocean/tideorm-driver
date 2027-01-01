@@ -4,28 +4,26 @@ use crate::encode::{Encode, IsNull};
 use crate::error::BoxDynError;
 use crate::types::Type;
 use crate::{PgArgumentBuffer, PgHasArrayType, PgTypeInfo, PgValueFormat, PgValueRef, Postgres};
-use chrono::NaiveTime;
+use jiff::civil::Time;
 
-impl Type<Postgres> for NaiveTime {
+impl Type<Postgres> for Time {
     fn type_info() -> PgTypeInfo {
         PgTypeInfo::TIME
     }
 }
 
-impl PgHasArrayType for NaiveTime {
+impl PgHasArrayType for Time {
     fn array_type_info() -> PgTypeInfo {
         PgTypeInfo::TIME_ARRAY
     }
 }
 
-impl Encode<'_, Postgres> for NaiveTime {
+impl Encode<'_, Postgres> for Time {
     fn encode_by_ref(&self, buf: &mut PgArgumentBuffer) -> Result<IsNull, BoxDynError> {
         // TIME is encoded as the microseconds since midnight
-        let micros = (*self - NaiveTime::default())
-            .num_microseconds()
-            .ok_or_else(|| format!("Time out of range for PostgreSQL: {self}"))?;
+        let micros = self.duration_since(Time::midnight()).as_micros();
 
-        Encode::<Postgres>::encode(micros, buf)
+        Encode::<Postgres>::encode(i64::try_from(micros)?, buf)
     }
 
     fn size_hint(&self) -> usize {
@@ -33,7 +31,7 @@ impl Encode<'_, Postgres> for NaiveTime {
     }
 }
 
-impl<'r> Decode<'r, Postgres> for NaiveTime {
+impl<'r> Decode<'r, Postgres> for Time {
     fn decode(value: PgValueRef<'r>) -> Result<Self, BoxDynError> {
         let value = representable(value)?;
         Ok(match value.format() {
@@ -43,7 +41,7 @@ impl<'r> Decode<'r, Postgres> for NaiveTime {
                 time_from_micros(us)?
             }
 
-            PgValueFormat::Text => NaiveTime::parse_from_str(value.as_str()?, "%H:%M:%S%.f")?,
+            PgValueFormat::Text => Time::strptime("%H:%M:%S%.f", value.as_str()?)?,
         })
     }
 }

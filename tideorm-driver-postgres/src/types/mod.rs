@@ -45,16 +45,19 @@
 //!
 #![doc=include_str!("rust_decimal-range.md")]
 //!
-//! ### [`chrono`](https://crates.io/crates/chrono)
+//! ### [`jiff`](https://crates.io/crates/jiff)
 //!
 //! | Rust type                             | Postgres type(s)                                     |
 //! |---------------------------------------|------------------------------------------------------|
-//! | `chrono::DateTime<Utc>`               | TIMESTAMPTZ                                          |
-//! | `chrono::DateTime<Local>`             | TIMESTAMPTZ                                          |
-//! | `chrono::NaiveDateTime`               | TIMESTAMP                                            |
-//! | `chrono::NaiveDate`                   | DATE                                                 |
-//! | `chrono::NaiveTime`                   | TIME                                                 |
+//! | `jiff::Timestamp`                     | TIMESTAMPTZ                                          |
+//! | `jiff::civil::DateTime`               | TIMESTAMP                                            |
+//! | `jiff::civil::Date`                   | DATE                                                 |
+//! | `jiff::civil::Time`                   | TIME                                                 |
+//! | `jiff::SignedDuration`                | INTERVAL (only encodes)                              |
 //! | [`PgTimeTz`]                          | TIMETZ                                               |
+//!
+//! PostgreSQL's dates reach past year 9999, where these types end, and a `Timestamp` ends at
+//! 9999-12-30 22:00 UTC: reading a later value is an error, never another date.
 //!
 //! ### [`uuid`](https://crates.io/crates/uuid)
 //!
@@ -150,10 +153,9 @@ mod numeric;
 
 mod rust_decimal;
 
-mod chrono;
+mod jiff;
 
 pub use array::PgHasArrayType;
-pub use chrono::PgUnrepresentableMoment;
 pub use citext::PgCiText;
 pub use cube::PgCube;
 pub use decoded::{PgDecodedArray, PgDecodedValue};
@@ -166,6 +168,7 @@ pub use geometry::polygon::PgPolygon;
 pub use geometry::r#box::PgBox;
 pub use hstore::PgHstore;
 pub use interval::PgInterval;
+pub use jiff::PgUnrepresentableMoment;
 pub use lquery::PgLQuery;
 pub use lquery::PgLQueryLevel;
 pub use lquery::PgLQueryVariant;

@@ -3,7 +3,8 @@
 //! than those bytes justify. Each row's values are decoded too, as every type the driver reads.
 
 use bytes::Bytes;
-use chrono::{DateTime, NaiveDate, NaiveDateTime, NaiveTime, Utc};
+use jiff::civil::{Date, DateTime, Time};
+use jiff::{SignedDuration, Timestamp};
 use rust_decimal::Decimal;
 use uuid::Uuid;
 
@@ -226,13 +227,13 @@ fn decode_values(row: &Row, columns: &[MySqlColumn], format: MySqlValueFormat) {
         decode_as::<Vec<u8>>(&value);
         decode_as::<Uuid>(&value);
         decode_as::<Json<JsonValue>>(&value);
-        decode_as::<NaiveDate>(&value);
-        decode_as::<NaiveTime>(&value);
-        decode_as::<NaiveDateTime>(&value);
-        decode_as::<DateTime<Utc>>(&value);
+        decode_as::<Date>(&value);
+        decode_as::<Time>(&value);
+        decode_as::<DateTime>(&value);
+        decode_as::<Timestamp>(&value);
         decode_as::<MySqlTime>(&value);
         decode_as::<std::time::Duration>(&value);
-        decode_as::<chrono::TimeDelta>(&value);
+        decode_as::<SignedDuration>(&value);
     }
 }
 

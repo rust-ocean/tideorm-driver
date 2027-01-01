@@ -1,33 +1,29 @@
-use chrono::{NaiveDate, TimeDelta};
+use jiff::civil::Date;
 
-use super::{out_of_range, parse_text, postgres_epoch, representable};
+use super::{date_from_days, out_of_range, parse_text, representable, EPOCH};
 use crate::decode::Decode;
 use crate::encode::{Encode, IsNull};
 use crate::error::BoxDynError;
+use crate::types::decoded::date_text;
 use crate::types::Type;
 use crate::{PgArgumentBuffer, PgHasArrayType, PgTypeInfo, PgValueFormat, PgValueRef, Postgres};
 
-impl Type<Postgres> for NaiveDate {
+impl Type<Postgres> for Date {
     fn type_info() -> PgTypeInfo {
         PgTypeInfo::DATE
     }
 }
 
-impl PgHasArrayType for NaiveDate {
+impl PgHasArrayType for Date {
     fn array_type_info() -> PgTypeInfo {
         PgTypeInfo::DATE_ARRAY
     }
 }
 
-impl Encode<'_, Postgres> for NaiveDate {
+impl Encode<'_, Postgres> for Date {
     fn encode_by_ref(&self, buf: &mut PgArgumentBuffer) -> Result<IsNull, BoxDynError> {
         // DATE is encoded as the days since epoch
-        let days: i32 = (*self - postgres_epoch().date())
-            .num_days()
-            .try_into()
-            .map_err(|_| {
-                format!("value {self:?} would overflow binary encoding for Postgres DATE")
-            })?;
+        let days = i32::try_from(self.duration_since(EPOCH).as_hours() / 24)?;
 
         Encode::<Postgres>::encode(days, buf)
     }
@@ -37,7 +33,7 @@ impl Encode<'_, Postgres> for NaiveDate {
     }
 }
 
-impl<'r> Decode<'r, Postgres> for NaiveDate {
+impl<'r> Decode<'r, Postgres> for Date {
     fn decode(value: PgValueRef<'r>) -> Result<Self, BoxDynError> {
         let value = representable(value)?;
         Ok(match value.format() {
@@ -45,9 +41,8 @@ impl<'r> Decode<'r, Postgres> for NaiveDate {
                 // DATE is encoded as the days since epoch
                 let days: i32 = Decode::<Postgres>::decode(value)?;
 
-                TimeDelta::try_days(days.into())
-                    .and_then(|days| postgres_epoch().date().checked_add_signed(days))
-                    .ok_or_else(|| out_of_range("DATE", days.into()))?
+                date_from_days(days.into())
+                    .ok_or_else(|| out_of_range("DATE", &date_text(days), Date::MAX))?
             }
 
             PgValueFormat::Text => parse_text(value.as_str()?)?.0.date(),

@@ -7,7 +7,9 @@ use crate::decode::Decode;
 use crate::test_support::{encoded, fuzz};
 use crate::type_info::{PgCustomType, PgType, PgTypeKind};
 use crate::{PgTypeInfo, PgValueFormat, PgValueRef, Postgres};
-use ::chrono::{DateTime, FixedOffset, NaiveDate, NaiveDateTime, NaiveTime, Utc};
+use ::jiff::civil::{date, Date, DateTime, Time};
+use ::jiff::tz::Offset;
+use ::jiff::Timestamp;
 use ::rust_decimal::Decimal;
 use driver_core::types::Json;
 use std::ops::Bound;
@@ -60,15 +62,13 @@ fn record() -> Vec<u8> {
 
 /// Each type, valid values of it in either format, and how to read it.
 fn cases() -> Vec<(PgTypeInfo, Vec<Vec<u8>>, Reader)> {
-    let at = NaiveDate::from_ymd_opt(2020, 2, 29)
-        .unwrap()
-        .and_hms_micro_opt(23, 59, 1, 5)
-        .unwrap();
+    let at = date(2020, 2, 29).at(23, 59, 1, 5_000);
+    let moment = Offset::UTC.to_timestamp(at).unwrap();
     let decimals = [Decimal::new(-123_456_789, 4), Decimal::MAX, Decimal::ZERO];
     let mut numerics: Vec<Vec<u8>> = decimals.iter().map(encoded).collect();
     numerics.extend(text(&["NaN", "-1.5e10", "0.000"]));
     let int_range = PgRange::<i32>::from((Bound::Included(1), Bound::Excluded(9)));
-    let date_range = PgRange::<NaiveDate>::from((Bound::Included(at.date()), Bound::Unbounded));
+    let date_range = PgRange::<Date>::from((Bound::Included(at.date()), Bound::Unbounded));
     vec![
         (PgTypeInfo::BOOL, vec![vec![1], b"t".to_vec()], read::<bool>),
         (PgTypeInfo::CHAR, vec![vec![7], b"a".to_vec()], read::<i8>),
@@ -111,30 +111,23 @@ fn cases() -> Vec<(PgTypeInfo, Vec<Vec<u8>>, Reader)> {
         (
             PgTypeInfo::DATE,
             vec![encoded(&at.date()), b"infinity".to_vec()],
-            read::<NaiveDate>,
+            read::<Date>,
         ),
         (
             PgTypeInfo::TIME,
             vec![encoded(&at.time()), b"24:00:00".to_vec()],
-            read::<NaiveTime>,
+            read::<Time>,
         ),
-        (
-            PgTypeInfo::TIMESTAMP,
-            vec![encoded(&at)],
-            read::<NaiveDateTime>,
-        ),
+        (PgTypeInfo::TIMESTAMP, vec![encoded(&at)], read::<DateTime>),
         (
             PgTypeInfo::TIMESTAMPTZ,
-            vec![
-                encoded(&at.and_utc()),
-                b"2020-02-29 23:59:01+05:30".to_vec(),
-            ],
-            read::<DateTime<FixedOffset>>,
+            vec![encoded(&moment), b"2020-02-29 23:59:01+05:30".to_vec()],
+            read::<Timestamp>,
         ),
         (
             PgTypeInfo::TIMETZ,
             vec![b"10:11:12.5+03".to_vec()],
-            read::<PgTimeTz<NaiveTime, FixedOffset>>,
+            read::<PgTimeTz<Time, Offset>>,
         ),
         (
             PgTypeInfo::INTERVAL,
@@ -172,8 +165,8 @@ fn cases() -> Vec<(PgTypeInfo, Vec<Vec<u8>>, Reader)> {
         ),
         (
             PgTypeInfo::TIMESTAMPTZ_ARRAY,
-            vec![encoded(&vec![at.and_utc()])],
-            read::<Vec<DateTime<Utc>>>,
+            vec![encoded(&vec![moment])],
+            read::<Vec<Timestamp>>,
         ),
         (
             PgTypeInfo::INT4_RANGE,
@@ -190,16 +183,16 @@ fn cases() -> Vec<(PgTypeInfo, Vec<Vec<u8>>, Reader)> {
         ),
         (
             PgTypeInfo::TSTZ_RANGE,
-            vec![encoded(&PgRange::<DateTime<Utc>>::from((
-                Bound::Included(at.and_utc()),
+            vec![encoded(&PgRange::<Timestamp>::from((
+                Bound::Included(moment),
                 Bound::Unbounded,
             )))],
-            read::<PgRange<DateTime<Utc>>>,
+            read::<PgRange<Timestamp>>,
         ),
         (
             PgTypeInfo::DATE_RANGE_ARRAY,
             vec![encoded(&vec![date_range])],
-            read::<Vec<PgRange<NaiveDate>>>,
+            read::<Vec<PgRange<Date>>>,
         ),
         (
             PgTypeInfo::POINT,

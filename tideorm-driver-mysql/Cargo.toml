@@ -1,6 +1,6 @@
 [package]
 name = "tideorm-driver-mysql"
-version = "0.4.0"
+version = "0.5.0"
 edition = "2021"
 rust-version = "1.94"
 description = "MySQL and MariaDB driver for TideORM"
@@ -15,14 +15,14 @@ name = "driver_mysql"
 path = "src/lib.rs"
 
 [dependencies]
-tideorm-driver-core = { version = "0.4.0", path = "../tideorm-driver-core" }
+tideorm-driver-core = { version = "0.5.0", path = "../tideorm-driver-core" }
 bitflags = { version = "2.4", default-features = false }
 byteorder = { version = "1.4.3", default-features = false, features = ["std"] }
 bytes = "1.2.0"
-chrono = { version = "0.4.34", default-features = false, features = ["std", "clock"] }
 either = "1.6.1"
 futures-core = { version = "0.3.32", default-features = false }
 futures-util = { version = "0.3.32", default-features = false, features = ["alloc", "sink", "io"] }
+jiff = { version = "1.1.1", default-features = false, features = ["std"] }
 rust_decimal = { version = "1.36.0", default-features = false, features = ["std"] }
 serde = "1.0.219"
 sha1 = { version = "0.11.0", default-features = false }

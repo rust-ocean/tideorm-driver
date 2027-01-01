@@ -7,6 +7,26 @@ adhere to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Each crate
 (`tideorm-driver`, `tideorm-driver-core`, `-postgres`, `-mysql` and `-sqlite`) carries its own
 version, so a heading names the crates that release published.
 
+## 2027-01-01: tideorm-driver 0.5.0, core 0.5.0, postgres 0.5.0, mysql 0.5.0, sqlite 0.5.0
+
+### Changed
+
+- All crates: dates and times are `jiff` types instead of `chrono` ones, and `types::jiff` replaces
+  `types::chrono`. `DateTime<Utc>` becomes `Timestamp`, `NaiveDateTime` `civil::DateTime`,
+  `NaiveDate` `civil::Date`, `NaiveTime` `civil::Time`, and `TimeDelta` `SignedDuration`.
+  `DateTime<Local>` and `DateTime<FixedOffset>` have no replacement: no database here keeps the
+  offset. What is written to the database is unchanged, SQLite's text included.
+- All crates: a moment after 9999-12-30 22:00 UTC does not fit a `Timestamp`, and a date after the
+  year 9999 fits no type. Reading one is an error that says so.
+- tideorm-driver-sqlite: text holding a leap second (`23:59:60`) reads as `23:59:59`, and a fraction
+  of more than nine digits is refused instead of cut.
+
+### Fixed
+
+- tideorm-driver-sqlite: timestamp text ending in a lowercase `z` or a space is read in every form.
+- tideorm-driver-mysql: a negative `TIME` with a fraction read as a duration counted the fraction
+  the wrong way: `-00:00:01.5` was half a second before zero.
+
 ## 2026-12-30: tideorm-driver 0.4.0, core 0.4.0, postgres 0.4.0, mysql 0.4.0, sqlite 0.4.0
 
 ### Added

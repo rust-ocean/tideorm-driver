@@ -1,7 +1,6 @@
 use super::wire::fixed;
-use crate::types::chrono::postgres_epoch;
+use crate::types::jiff::{year_month_day, MICROS_PER_DAY};
 use crate::types::PgInterval;
-use chrono::{NaiveDate, NaiveDateTime, TimeDelta};
 use std::fmt::Write;
 
 /// A date or a timestamp, or one of the infinities PostgreSQL keeps as the
@@ -21,26 +20,21 @@ impl<T> Moment<T> {
 }
 
 /// A `DATE`: days since the epoch.
-pub(super) fn date(bytes: &[u8]) -> Option<Moment<NaiveDate>> {
-    match i32::from_be_bytes(fixed(bytes)?) {
-        i32::MAX => Some(Moment::Infinite("infinity")),
-        i32::MIN => Some(Moment::Infinite("-infinity")),
-        days => postgres_epoch()
-            .date()
-            .checked_add_signed(TimeDelta::try_days(days.into())?)
-            .map(Moment::At),
-    }
+pub(super) fn date(bytes: &[u8]) -> Option<Moment<i32>> {
+    Some(match i32::from_be_bytes(fixed(bytes)?) {
+        i32::MAX => Moment::Infinite("infinity"),
+        i32::MIN => Moment::Infinite("-infinity"),
+        days => Moment::At(days),
+    })
 }
 
 /// A `TIMESTAMP` or `TIMESTAMPTZ`: microseconds since the epoch, in UTC.
-pub(super) fn timestamp(bytes: &[u8]) -> Option<Moment<NaiveDateTime>> {
-    match i64::from_be_bytes(fixed(bytes)?) {
-        i64::MAX => Some(Moment::Infinite("infinity")),
-        i64::MIN => Some(Moment::Infinite("-infinity")),
-        micros => postgres_epoch()
-            .checked_add_signed(TimeDelta::microseconds(micros))
-            .map(Moment::At),
-    }
+pub(super) fn timestamp(bytes: &[u8]) -> Option<Moment<i64>> {
+    Some(match i64::from_be_bytes(fixed(bytes)?) {
+        i64::MAX => Moment::Infinite("infinity"),
+        i64::MIN => Moment::Infinite("-infinity"),
+        micros => Moment::At(micros),
+    })
 }
 
 /// Microseconds since midnight as `HH:MM:SS`, then any fraction of a second
@@ -63,31 +57,28 @@ fn push_fraction(text: &mut String, micros: u64) {
     }
 }
 
-/// A date as PostgreSQL prints one, with a year of four digits or more, and
-/// the ` BC` it ends a date before year 1 with.
-fn date_parts(date: NaiveDate) -> (String, &'static str) {
-    use chrono::Datelike;
-    let (year, era) = match date.year() {
-        year if year > 0 => (year, ""),
-        year => (1 - year, " BC"),
+/// The date `days` after the epoch as PostgreSQL prints it, with a year of four digits or more,
+/// and the ` BC` it ends a date before year 1 with.
+fn date_parts(days: i64) -> (String, &'static str) {
+    let (year, month, day) = year_month_day(days);
+    let (year, era) = if year > 0 {
+        (year, "")
+    } else {
+        (1 - year, " BC")
     };
-    let text = format!("{year:04}-{:02}-{:02}", date.month(), date.day());
-    (text, era)
+    (format!("{year:04}-{month:02}-{day:02}"), era)
 }
 
-pub(super) fn date_text(date: NaiveDate) -> String {
-    let (date, era) = date_parts(date);
+pub(crate) fn date_text(days: i32) -> String {
+    let (date, era) = date_parts(days.into());
     date + era
 }
 
-/// A timestamp as PostgreSQL prints one, with `zone` after the time.
-pub(super) fn timestamp_text(at: NaiveDateTime, zone: &str) -> String {
-    use chrono::Timelike;
-    let (date, era) = date_parts(at.date());
-    let time = at.time();
-    let micros = i64::from(time.num_seconds_from_midnight()) * 1_000_000
-        + i64::from(time.nanosecond() / 1_000);
-    format!("{date} {}{zone}{era}", time_text(micros))
+/// The timestamp `micros` after the epoch as PostgreSQL prints it, with `zone` after the time.
+pub(crate) fn timestamp_text(micros: i64, zone: &str) -> String {
+    let (date, era) = date_parts(micros.div_euclid(MICROS_PER_DAY));
+    let time = time_text(micros.rem_euclid(MICROS_PER_DAY));
+    format!("{date} {time}{zone}{era}")
 }
 
 /// A `TIMETZ`: microseconds since midnight, then the zone in seconds west of

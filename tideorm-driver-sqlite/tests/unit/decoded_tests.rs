@@ -34,16 +34,13 @@ fn decoded(sql: &'static str) -> Vec<SqliteDecodedValue> {
 
 #[test]
 fn declared_columns_read_the_values_of_their_form() {
-    let epoch = NaiveDate::from_ymd_opt(1970, 1, 1)
-        .and_then(|date| date.and_hms_opt(0, 0, 0))
-        .unwrap();
     assert_eq!(
         decoded("SELECT * FROM t WHERE rowid = 1"),
         vec![
             V::Bool(true),
-            V::Date(NaiveDate::from_ymd_opt(2024, 2, 29).unwrap()),
-            V::Time(NaiveTime::from_hms_opt(10, 30, 0).unwrap()),
-            V::DateTime(epoch),
+            V::Date(Date::constant(2024, 2, 29)),
+            V::Time(Time::constant(10, 30, 0, 0)),
+            V::DateTime(DateTime::constant(1970, 1, 1, 0, 0, 0, 0)),
             // SQLite names no type for `DECIMAL` or `JSON`: read as stored.
             V::Real(1.5),
             V::Text("[1]".into()),

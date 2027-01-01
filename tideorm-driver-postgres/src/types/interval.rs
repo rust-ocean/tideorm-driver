@@ -1,4 +1,5 @@
 use byteorder::{NetworkEndian, ReadBytesExt};
+use jiff::SignedDuration;
 
 use crate::decode::Decode;
 use crate::encode::{Encode, IsNull};
@@ -70,7 +71,7 @@ impl Encode<'_, Postgres> for PgInterval {
     }
 }
 
-// Encode and Type are implemented for standard and chrono durations for convenience.
+// Encode and Type are implemented for the standard library's and jiff's durations for convenience.
 
 impl Type<Postgres> for std::time::Duration {
     fn type_info() -> PgTypeInfo {
@@ -114,19 +115,19 @@ impl TryFrom<std::time::Duration> for PgInterval {
     }
 }
 
-impl Type<Postgres> for chrono::Duration {
+impl Type<Postgres> for SignedDuration {
     fn type_info() -> PgTypeInfo {
         PgTypeInfo::INTERVAL
     }
 }
 
-impl PgHasArrayType for chrono::Duration {
+impl PgHasArrayType for SignedDuration {
     fn array_type_info() -> PgTypeInfo {
         PgTypeInfo::INTERVAL_ARRAY
     }
 }
 
-impl Encode<'_, Postgres> for chrono::Duration {
+impl Encode<'_, Postgres> for SignedDuration {
     fn encode_by_ref(&self, buf: &mut PgArgumentBuffer) -> Result<IsNull, BoxDynError> {
         let pg_interval = PgInterval::try_from(*self)?;
         pg_interval.encode_by_ref(buf)
@@ -137,38 +138,23 @@ impl Encode<'_, Postgres> for chrono::Duration {
     }
 }
 
-impl TryFrom<chrono::Duration> for PgInterval {
+impl TryFrom<SignedDuration> for PgInterval {
     type Error = BoxDynError;
 
-    /// Convert a `chrono::Duration` to a `PgInterval`.
+    /// Convert a [`SignedDuration`] to a `PgInterval`.
     ///
     /// This returns an error if there is a loss of precision using nanoseconds or if there is a
-    /// nanosecond overflow.
-    fn try_from(value: chrono::Duration) -> Result<Self, BoxDynError> {
-        value
-            .num_nanoseconds()
-            .map_or::<Result<_, Self::Error>, _>(
-                Err("Overflow has occurred for PostgreSQL `INTERVAL`".into()),
-                |nanoseconds| {
-                    if nanoseconds % 1000 != 0 {
-                        return Err(
-                            "PostgreSQL `INTERVAL` does not support nanoseconds precision".into(),
-                        );
-                    }
-                    Ok(())
-                },
-            )?;
+    /// microsecond overflow.
+    fn try_from(value: SignedDuration) -> Result<Self, BoxDynError> {
+        if value.subsec_nanos() % 1000 != 0 {
+            return Err("PostgreSQL `INTERVAL` does not support nanoseconds precision".into());
+        }
 
-        value.num_microseconds().map_or(
-            Err("Overflow has occurred for PostgreSQL `INTERVAL`".into()),
-            |microseconds| {
-                Ok(Self {
-                    months: 0,
-                    days: 0,
-                    microseconds,
-                })
-            },
-        )
+        Ok(Self {
+            months: 0,
+            days: 0,
+            microseconds: value.as_micros().try_into()?,
+        })
     }
 }
 

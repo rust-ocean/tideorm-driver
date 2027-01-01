@@ -93,20 +93,20 @@ fn test_sign_predicates() {
 }
 
 #[test]
-fn test_naive_time_refuses_durations() {
-    use chrono::NaiveTime;
+fn test_time_of_day_refuses_durations() {
+    use jiff::civil::Time;
 
     let time_of_day = MySqlTime::new(MySqlTimeSign::Positive, 23, 59, 59, 999_999).unwrap();
     assert_eq!(
-        NaiveTime::try_from(time_of_day).unwrap(),
-        NaiveTime::from_hms_micro_opt(23, 59, 59, 999_999).unwrap()
+        Time::try_from(time_of_day).unwrap(),
+        Time::constant(23, 59, 59, 999_999_000)
     );
 
     let negative = MySqlTime::new(MySqlTimeSign::Negative, 1, 2, 3, 0).unwrap();
-    assert!(NaiveTime::try_from(negative).is_err());
+    assert!(Time::try_from(negative).is_err());
 
     let day = MySqlTime::new(MySqlTimeSign::Positive, 24, 0, 0, 0).unwrap();
-    assert!(NaiveTime::try_from(day).is_err());
+    assert!(Time::try_from(day).is_err());
 }
 
 #[test]

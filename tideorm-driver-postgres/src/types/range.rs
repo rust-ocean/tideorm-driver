@@ -146,33 +146,33 @@ impl Type<Postgres> for PgRange<rust_decimal::Decimal> {
     }
 }
 
-impl Type<Postgres> for PgRange<chrono::NaiveDate> {
+impl Type<Postgres> for PgRange<jiff::civil::Date> {
     fn type_info() -> PgTypeInfo {
         PgTypeInfo::DATE_RANGE
     }
 
     fn compatible(ty: &PgTypeInfo) -> bool {
-        range_compatible::<chrono::NaiveDate>(ty)
+        range_compatible::<jiff::civil::Date>(ty)
     }
 }
 
-impl Type<Postgres> for PgRange<chrono::NaiveDateTime> {
+impl Type<Postgres> for PgRange<jiff::civil::DateTime> {
     fn type_info() -> PgTypeInfo {
         PgTypeInfo::TS_RANGE
     }
 
     fn compatible(ty: &PgTypeInfo) -> bool {
-        range_compatible::<chrono::NaiveDateTime>(ty)
+        range_compatible::<jiff::civil::DateTime>(ty)
     }
 }
 
-impl<Tz: chrono::TimeZone> Type<Postgres> for PgRange<chrono::DateTime<Tz>> {
+impl Type<Postgres> for PgRange<jiff::Timestamp> {
     fn type_info() -> PgTypeInfo {
         PgTypeInfo::TSTZ_RANGE
     }
 
     fn compatible(ty: &PgTypeInfo) -> bool {
-        range_compatible::<chrono::DateTime<Tz>>(ty)
+        range_compatible::<jiff::Timestamp>(ty)
     }
 }
 
@@ -194,19 +194,19 @@ impl PgHasArrayType for PgRange<rust_decimal::Decimal> {
     }
 }
 
-impl PgHasArrayType for PgRange<chrono::NaiveDate> {
+impl PgHasArrayType for PgRange<jiff::civil::Date> {
     fn array_type_info() -> PgTypeInfo {
         PgTypeInfo::DATE_RANGE_ARRAY
     }
 }
 
-impl PgHasArrayType for PgRange<chrono::NaiveDateTime> {
+impl PgHasArrayType for PgRange<jiff::civil::DateTime> {
     fn array_type_info() -> PgTypeInfo {
         PgTypeInfo::TS_RANGE_ARRAY
     }
 }
 
-impl<Tz: chrono::TimeZone> PgHasArrayType for PgRange<chrono::DateTime<Tz>> {
+impl PgHasArrayType for PgRange<jiff::Timestamp> {
     fn array_type_info() -> PgTypeInfo {
         PgTypeInfo::TSTZ_RANGE_ARRAY
     }

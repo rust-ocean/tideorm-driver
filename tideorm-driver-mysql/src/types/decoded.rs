@@ -1,7 +1,7 @@
 //! Values decoded by the type their column declares, with no Rust type
 //! chosen by the caller.
 
-use chrono::{NaiveDate, NaiveDateTime};
+use jiff::civil::{Date, DateTime};
 use uuid::Uuid;
 
 use crate::collation::Collation;
@@ -37,11 +37,11 @@ pub enum MySqlDecodedValue {
     /// MariaDB's `UUID`, or the bytes of a `BINARY(16)`.
     Uuid(Uuid),
     /// A `DATE`.
-    Date(NaiveDate),
+    Date(Date),
     /// A `TIME`: a signed duration of up to 838 hours, not a time of day.
     Time(MySqlTime),
     /// A `DATETIME` or `TIMESTAMP`, which carry no offset.
-    DateTime(NaiveDateTime),
+    DateTime(DateTime),
 }
 
 impl MySqlValueRef<'_> {
@@ -77,10 +77,10 @@ impl MySqlValueRef<'_> {
             ColumnType::Float | ColumnType::Double => V::Float(f64::decode(self.clone())?),
             ColumnType::Decimal | ColumnType::NewDecimal => V::Decimal(self.as_str()?.to_owned()),
             ColumnType::Json => V::Json(Json::<JsonValue>::decode(self.clone())?.0),
-            ColumnType::Date => V::Date(NaiveDate::decode(self.clone())?),
+            ColumnType::Date => V::Date(Date::decode(self.clone())?),
             ColumnType::Time => V::Time(MySqlTime::decode(self.clone())?),
             ColumnType::Datetime | ColumnType::Timestamp => {
-                V::DateTime(NaiveDateTime::decode(self.clone())?)
+                V::DateTime(DateTime::decode(self.clone())?)
             }
             // Text and binary data share these wire types; binary data is
             // the `binary` collation, as a `_bin` text collation is not.

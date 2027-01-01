@@ -2,14 +2,16 @@
 
 use crate::error::BoxDynError;
 use crate::type_info::{PgType, PgTypeKind};
-use crate::types::chrono::{time_from_micros, MICROS_PER_DAY};
+use crate::types::jiff::{
+    date_from_days, datetime_from_micros, time_from_micros, timestamp_from_micros, MICROS_PER_DAY,
+};
 use crate::types::{PgMoney, PgUnrepresentableMoment};
 use crate::{PgTypeInfo, PgValueFormat, PgValueRef};
-use chrono::{DateTime, NaiveDate, NaiveDateTime, NaiveTime, Utc};
+use jiff::civil::{Date, DateTime, Time};
+use jiff::Timestamp;
 use std::borrow::Cow;
-use temporal::{
-    date, date_text, inet_text, interval_text, timestamp, timestamp_text, timetz_text, Moment,
-};
+use temporal::{date, inet_text, interval_text, timestamp, timetz_text, Moment};
+pub(super) use temporal::{date_text, timestamp_text};
 use wire::fixed;
 
 mod array;
@@ -33,7 +35,8 @@ pub enum PgDecodedValue {
     Float(f64),
     /// Exact decimal digits, or a numeric special value.
     Numeric(String),
-    /// Text, including the canonical representation of intervals and ranges.
+    /// Text, including the canonical representation of intervals and ranges, and of a date or
+    /// timestamp past the range of its Rust type.
     Text(String),
     /// An infinite date or timestamp, or the end-of-day time.
     SpecialMoment(&'static str),
@@ -42,13 +45,13 @@ pub enum PgDecodedValue {
     /// A JSON document.
     Json(serde_json::Value),
     /// A finite date.
-    Date(NaiveDate),
+    Date(Date),
     /// A finite time of day.
-    Time(NaiveTime),
+    Time(Time),
     /// A finite timestamp without time zone.
-    Timestamp(NaiveDateTime),
+    Timestamp(DateTime),
     /// A finite timestamp with time zone, which PostgreSQL sends in UTC.
-    TimestampWithTimeZone(DateTime<Utc>),
+    TimestampWithTimeZone(Timestamp),
     /// A monetary amount in the server's smallest monetary unit, which
     /// [`PgMoney::to_decimal`] turns into an amount given the locale's
     /// fraction digits.
@@ -174,15 +177,21 @@ fn binary_value(type_name: &str, bytes: &[u8]) -> Option<PgDecodedValue> {
         "JSONB" => V::Json(serde_json::from_slice(bytes.strip_prefix(&[1])?).ok()?),
         "BYTEA" => V::Bytes(bytes.to_vec()),
         "DATE" => match date(bytes)? {
-            Moment::At(v) => V::Date(v),
+            Moment::At(days) => {
+                date_from_days(days.into()).map_or_else(|| V::Text(date_text(days)), V::Date)
+            }
             Moment::Infinite(v) => V::SpecialMoment(v),
         },
         "TIMESTAMP" => match timestamp(bytes)? {
-            Moment::At(v) => V::Timestamp(v),
+            Moment::At(us) => datetime_from_micros(us)
+                .map_or_else(|| V::Text(timestamp_text(us, "")), V::Timestamp),
             Moment::Infinite(v) => V::SpecialMoment(v),
         },
         "TIMESTAMPTZ" => match timestamp(bytes)? {
-            Moment::At(v) => V::TimestampWithTimeZone(v.and_utc()),
+            Moment::At(us) => timestamp_from_micros(us).map_or_else(
+                || V::Text(timestamp_text(us, "+00")),
+                V::TimestampWithTimeZone,
+            ),
             Moment::Infinite(v) => V::SpecialMoment(v),
         },
         "TIME" => match i64::from_be_bytes(fixed(bytes)?) {

@@ -57,10 +57,8 @@ fn numeric(ndigits: u16, weight: i16, sign: u16, scale: u16, digits: &[u16]) -> 
 const NEW_YEAR_2020: i32 = 7305;
 const NEW_YEAR_2020_AT_TEN: i64 = 7305 * 86_400_000_000 + 10 * 3_600_000_000;
 
-fn new_year_2020_at_ten() -> NaiveDateTime {
-    NaiveDate::from_ymd_opt(2020, 1, 1)
-        .and_then(|date| date.and_hms_opt(10, 0, 0))
-        .unwrap()
+fn new_year_2020_at_ten() -> DateTime {
+    jiff::civil::date(2020, 1, 1).at(10, 0, 0, 0)
 }
 
 fn interval(micros: i64, days: i32, months: i32) -> Vec<u8> {
@@ -289,6 +287,39 @@ fn ranges_read_as_postgres_prints_them() {
     );
 }
 
+/// PostgreSQL's dates reach past year 9999, where jiff's end: they read as their text.
+#[test]
+fn dates_past_the_range_of_jiff_read_as_text() {
+    let year_12000 = 3_652_425_i32;
+    assert_eq!(
+        text(&PgTypeInfo::DATE, &year_12000.to_be_bytes()),
+        "12000-01-01"
+    );
+    let at = i64::from(year_12000) * MICROS_PER_DAY + 1_500_000;
+    assert_eq!(
+        text(&PgTypeInfo::TIMESTAMP, &at.to_be_bytes()),
+        "12000-01-01 00:00:01.5"
+    );
+    // the last day of year 9999 fits a `DateTime` and not a `Timestamp`
+    let last_day = (i64::from(year_12000) - 730_485 - 1) * MICROS_PER_DAY;
+    let end = jiff::civil::date(9999, 12, 31).at(0, 0, 0, 0);
+    assert_eq!(
+        binary(PgTypeInfo::TIMESTAMP, &last_day.to_be_bytes()),
+        Some(V::Timestamp(end))
+    );
+    assert_eq!(
+        text(&PgTypeInfo::TIMESTAMPTZ, &last_day.to_be_bytes()),
+        "9999-12-31 00:00:00+00"
+    );
+    assert_eq!(
+        text(
+            &PgTypeInfo::DATE_RANGE,
+            &range(0x10 | 0x02, &[&year_12000.to_be_bytes()])
+        ),
+        "[12000-01-01,)"
+    );
+}
+
 #[test]
 fn multiranges_use_resolved_subtypes_and_reject_invalid_frames() {
     let int4_range = |a: i32, b: i32| range(0x02, &[&a.to_be_bytes(), &b.to_be_bytes()]);
@@ -369,7 +400,9 @@ fn arrays_keep_their_shape_nulls_and_infinite_moments() {
     let ten = NEW_YEAR_2020_AT_TEN.to_be_bytes();
     assert_eq!(
         elements(PgTypeInfo::TIMESTAMPTZ_ARRAY, &[Some(&ten)]),
-        [V::TimestampWithTimeZone(at_ten.and_utc())]
+        [V::TimestampWithTimeZone(
+            jiff::tz::Offset::UTC.to_timestamp(at_ten).unwrap()
+        )]
     );
     assert_eq!(
         elements(PgTypeInfo::TIMESTAMP_ARRAY, &[Some(&ten)]),
@@ -384,7 +417,7 @@ fn arrays_keep_their_shape_nulls_and_infinite_moments() {
             ]
         ),
         [
-            V::Time(NaiveTime::from_hms_milli_opt(0, 0, 1, 500).unwrap()),
+            V::Time(Time::constant(0, 0, 1, 500_000_000)),
             V::SpecialMoment("24:00:00")
         ]
     );

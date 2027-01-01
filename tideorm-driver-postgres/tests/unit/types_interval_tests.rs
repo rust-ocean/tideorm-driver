@@ -64,16 +64,20 @@ fn interval_from_std_duration() {
 }
 
 #[test]
-fn interval_from_chrono_duration() {
-    use chrono::Duration;
+fn interval_from_signed_duration() {
+    use jiff::SignedDuration as Duration;
 
     let cases = [
-        (Duration::microseconds(27_000), Some(27_000)),
-        (Duration::microseconds(-27_000), Some(-27_000)),
-        (Duration::nanoseconds(27_000_001), None),
-        (Duration::nanoseconds(-27_000_001), None),
-        (Duration::seconds(10_000_000_000), None),
-        (Duration::seconds(-10_000_000_000), None),
+        (Duration::from_micros(27_000), Some(27_000)),
+        (Duration::from_micros(-27_000), Some(-27_000)),
+        (Duration::from_nanos(27_000_001), None),
+        (Duration::from_nanos(-27_000_001), None),
+        (
+            Duration::from_secs(-10_000_000_000),
+            Some(-10_000_000_000_000_000),
+        ),
+        (Duration::MAX, None),
+        (Duration::MIN, None),
     ];
 
     for (duration, microseconds) in cases {

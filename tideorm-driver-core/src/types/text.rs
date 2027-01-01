@@ -32,14 +32,14 @@ use std::ops::{Deref, DerefMut};
 /// use std::net::SocketAddr;
 ///
 /// use driver::mysql::{MySqlConnection, MySqlRow};
-/// use driver::types::{Text, chrono::NaiveDateTime, uuid::Uuid};
+/// use driver::types::{Text, jiff::civil::DateTime, uuid::Uuid};
 /// use driver::{Connection, Row};
 ///
 /// #[derive(Debug)]
 /// struct Login {
 ///     user_id: Uuid,
 ///     socket_addr: Text<SocketAddr>,
-///     login_at: NaiveDateTime,
+///     login_at: DateTime,
 /// }
 ///
 /// fn login(row: &MySqlRow) -> driver::Result<Login> {
